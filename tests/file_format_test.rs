@@ -131,7 +131,7 @@ fn test_file_with_waypoints_and_tasks() {
 "TP1","T1",XX,5148.000N,00406.000W,600m,1
 "Finish","F",XX,5149.000N,00407.000W,700m,2
 -----Related Tasks-----
-"Task 1","Start","TP1","Finish"
+"Task 1","","Start","TP1","Finish",""
 "#;
 
     let (cup, _) = assert_ok!(CupFile::from_str(input));
@@ -145,7 +145,7 @@ fn test_related_tasks_separator() {
     let input = r#"name,code,country,lat,lon,elev,style
 "Waypoint","W",XX,5147.809N,00405.003W,500m,1
 -----Related Tasks-----
-,"Waypoint","Waypoint"
+,"","Waypoint","Waypoint",""
 "#;
 
     let (cup, _) = assert_ok!(CupFile::from_str(input));

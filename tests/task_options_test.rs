@@ -11,7 +11,7 @@ fn test_parse_options_line() {
 "TP1","T1",XX,5148.000N,00406.000W,600m,1
 "Finish","F",XX,5149.000N,00407.000W,700m,2
 -----Related Tasks-----
-"Task 1","Start","TP1","Finish"
+"Task 1","","Start","TP1","Finish",""
 Options,NoStart=12:34:56,TaskTime=01:45:12,WpDis=False,NearDis=0.7km,NearAlt=300.0m
 "#;
 
@@ -31,7 +31,7 @@ fn test_nostart_time() {
     let input = r#"name,code,country,lat,lon,elev,style
 "WP","W",XX,5147.809N,00405.003W,500m,1
 -----Related Tasks-----
-,"WP"
+,"","WP",""
 Options,NoStart=08:30:00
 "#;
 
@@ -45,7 +45,7 @@ fn test_tasktime_duration() {
     let input = r#"name,code,country,lat,lon,elev,style
 "WP","W",XX,5147.809N,00405.003W,500m,1
 -----Related Tasks-----
-,"WP"
+,"","WP",""
 Options,TaskTime=02:30:45
 "#;
 
@@ -59,7 +59,7 @@ fn test_wpdis_boolean_true() {
     let input = r#"name,code,country,lat,lon,elev,style
 "WP","W",XX,5147.809N,00405.003W,500m,1
 -----Related Tasks-----
-,"WP"
+,"","WP",""
 Options,WpDis=True
 "#;
 
@@ -73,7 +73,7 @@ fn test_wpdis_boolean_false() {
     let input = r#"name,code,country,lat,lon,elev,style
 "WP","W",XX,5147.809N,00405.003W,500m,1
 -----Related Tasks-----
-,"WP"
+,"","WP",""
 Options,WpDis=False
 "#;
 
@@ -87,7 +87,7 @@ fn test_neardis_with_km() {
     let input = r#"name,code,country,lat,lon,elev,style
 "WP","W",XX,5147.809N,00405.003W,500m,1
 -----Related Tasks-----
-,"WP"
+,"","WP",""
 Options,NearDis=1.5km
 "#;
 
@@ -102,7 +102,7 @@ fn test_neardis_with_meters() {
     let input = r#"name,code,country,lat,lon,elev,style
 "WP","W",XX,5147.809N,00405.003W,500m,1
 -----Related Tasks-----
-,"WP"
+,"","WP",""
 Options,NearDis=500m
 "#;
 
@@ -117,7 +117,7 @@ fn test_nearalt_with_unit() {
     let input = r#"name,code,country,lat,lon,elev,style
 "WP","W",XX,5147.809N,00405.003W,500m,1
 -----Related Tasks-----
-,"WP"
+,"","WP",""
 Options,NearAlt=300.0m
 "#;
 
@@ -132,7 +132,7 @@ fn test_mindis_boolean() {
     let input = r#"name,code,country,lat,lon,elev,style
 "WP","W",XX,5147.809N,00405.003W,500m,1
 -----Related Tasks-----
-,"WP"
+,"","WP",""
 Options,MinDis=True
 "#;
 
@@ -146,7 +146,7 @@ fn test_randomorder_boolean() {
     let input = r#"name,code,country,lat,lon,elev,style
 "WP","W",XX,5147.809N,00405.003W,500m,1
 -----Related Tasks-----
-,"WP"
+,"","WP",""
 Options,RandomOrder=True
 "#;
 
@@ -160,7 +160,7 @@ fn test_maxpts_number() {
     let input = r#"name,code,country,lat,lon,elev,style
 "WP","W",XX,5147.809N,00405.003W,500m,1
 -----Related Tasks-----
-,"WP"
+,"","WP",""
 Options,MaxPts=10
 "#;
 
@@ -174,7 +174,7 @@ fn test_beforepts_number() {
     let input = r#"name,code,country,lat,lon,elev,style
 "WP","W",XX,5147.809N,00405.003W,500m,1
 -----Related Tasks-----
-,"WP"
+,"","WP",""
 Options,BeforePts=2
 "#;
 
@@ -188,7 +188,7 @@ fn test_afterpts_number() {
     let input = r#"name,code,country,lat,lon,elev,style
 "WP","W",XX,5147.809N,00405.003W,500m,1
 -----Related Tasks-----
-,"WP"
+,"","WP",""
 Options,AfterPts=1
 "#;
 
@@ -202,7 +202,7 @@ fn test_bonus_number() {
     let input = r#"name,code,country,lat,lon,elev,style
 "WP","W",XX,5147.809N,00405.003W,500m,1
 -----Related Tasks-----
-,"WP"
+,"","WP",""
 Options,Bonus=50.5
 "#;
 
@@ -218,7 +218,7 @@ fn test_parse_obszone_line() {
 "Start","S",XX,5147.809N,00405.003W,500m,2
 "TP1","T1",XX,5148.000N,00406.000W,600m,1
 -----Related Tasks-----
-,"Start","TP1"
+,"","Start","TP1",""
 ObsZone=0,Style=2,R1=400m,A1=180,Line=1
 ObsZone=1,Style=0,R1=35000m,A1=30,R2=12000m,A2=12,A12=123.4
 "#;
@@ -227,6 +227,8 @@ ObsZone=1,Style=0,R1=35000m,A1=30,R2=12000m,A2=12,A12=123.4
     assert_eq!(cup.tasks.len(), 1);
     assert_eq!(cup.tasks[0].observation_zones.len(), 2);
 
+    // `ObsZone=0` is the observation zone of the start, the first name after
+    // the takeoff.
     let oz0 = &cup.tasks[0].observation_zones[0];
     assert_eq!(oz0.index, 0);
     assert_eq!(oz0.style, ObsZoneStyle::ToNextPoint);
@@ -240,7 +242,7 @@ fn test_obszone_index() {
     let input = r#"name,code,country,lat,lon,elev,style
 "WP","W",XX,5147.809N,00405.003W,500m,1
 -----Related Tasks-----
-,"WP"
+,"","WP",""
 ObsZone=0,Style=0,R1=1000m
 "#;
 
@@ -256,7 +258,7 @@ fn test_obszone_all_styles() {
             r#"name,code,country,lat,lon,elev,style
 "WP","W",XX,5147.809N,00405.003W,500m,1
 -----Related Tasks-----
-,"WP"
+,"","WP",""
 ObsZone=0,Style={},R1=1000m
 "#,
             style
@@ -273,7 +275,7 @@ fn test_obszone_r1_radius() {
     let input = r#"name,code,country,lat,lon,elev,style
 "WP","W",XX,5147.809N,00405.003W,500m,1
 -----Related Tasks-----
-,"WP"
+,"","WP",""
 ObsZone=0,Style=0,R1=500m
 "#;
 
@@ -287,7 +289,7 @@ fn test_obszone_a1_angle() {
     let input = r#"name,code,country,lat,lon,elev,style
 "WP","W",XX,5147.809N,00405.003W,500m,1
 -----Related Tasks-----
-,"WP"
+,"","WP",""
 ObsZone=0,Style=0,R1=500m,A1=90
 "#;
 
@@ -301,7 +303,7 @@ fn test_obszone_r2_radius() {
     let input = r#"name,code,country,lat,lon,elev,style
 "WP","W",XX,5147.809N,00405.003W,500m,1
 -----Related Tasks-----
-,"WP"
+,"","WP",""
 ObsZone=0,Style=0,R1=500m,R2=1000m
 "#;
 
@@ -315,7 +317,7 @@ fn test_obszone_a2_angle() {
     let input = r#"name,code,country,lat,lon,elev,style
 "WP","W",XX,5147.809N,00405.003W,500m,1
 -----Related Tasks-----
-,"WP"
+,"","WP",""
 ObsZone=0,Style=0,R1=500m,A2=45
 "#;
 
@@ -329,7 +331,7 @@ fn test_obszone_a12_angle() {
     let input = r#"name,code,country,lat,lon,elev,style
 "WP","W",XX,5147.809N,00405.003W,500m,1
 -----Related Tasks-----
-,"WP"
+,"","WP",""
 ObsZone=0,Style=0,R1=500m,A12=123.4
 "#;
 
@@ -344,7 +346,7 @@ fn test_obszone_line_boolean() {
     let input = r#"name,code,country,lat,lon,elev,style
 "WP","W",XX,5147.809N,00405.003W,500m,1
 -----Related Tasks-----
-,"WP"
+,"","WP",""
 ObsZone=0,Style=0,R1=500m,Line=1
 "#;
 
@@ -361,7 +363,7 @@ fn test_parse_starts_line() {
 "Ratitovec","R",XX,5149.000N,00407.000W,700m,1
 "Jamnik","J",XX,5150.000N,00408.000W,800m,1
 -----Related Tasks-----
-,"Celovec"
+,"","Celovec",""
 STARTS=Celovec,Hodos,Ratitovec,Jamnik
 "#;
 
@@ -381,7 +383,7 @@ fn test_multiple_starts_waypoints_defined() {
 "Start2","S2",XX,5148.000N,00406.000W,600m,2
 "TP","T",XX,5149.000N,00407.000W,700m,1
 -----Related Tasks-----
-,"Start1","TP"
+,"","Start1","TP",""
 STARTS=Start1,Start2
 "#;
 
@@ -397,13 +399,14 @@ fn test_inline_waypoint_basic() {
 "Start","S",XX,5147.809N,00405.003W,500m,2
 "Finish","F",XX,5149.000N,00407.000W,700m,2
 -----Related Tasks-----
-"Test Task","Start","Finish"
+"Test Task","","Start","TP1","Finish",""
 Point=1,"TP1",T1,XX,5148.000N,00406.000W,600m,1
 "#;
 
     let (cup, _) = assert_ok!(CupFile::from_str(input));
     assert_eq!(cup.tasks.len(), 1);
-    assert_eq!(cup.tasks[0].waypoint_names.len(), 2);
+    // The task line names `TP1`, which only the `Point=1` record defines.
+    assert_eq!(cup.tasks[0].waypoint_names.len(), 5);
     assert_eq!(cup.tasks[0].points.len(), 1);
 
     let (point_index, waypoint) = &cup.tasks[0].points[0];
@@ -419,7 +422,7 @@ fn test_inline_waypoint_with_all_fields() {
     let input = r#"name,code,country,lat,lon,elev,style,rwdir,rwlen,rwwidth,freq,desc,userdata,pics
 "Start","S",XX,5147.809N,00405.003W,500m,2,,,,,,
 -----Related Tasks-----
-"Test","Start"
+"Test","","Start","Airport",""
 Point=1,"Airport",AIRP,SI,4621.379N,01410.467E,504.0m,5,144,1130.0m,30m,123.500,"Test Airport","User data","pic1.jpg;pic2.jpg"
 "#;
 
@@ -448,7 +451,7 @@ fn test_mixed_inline_and_reference_waypoints() {
 "Start","S",XX,5147.809N,00405.003W,500m,2
 "Finish","F",XX,5149.000N,00407.000W,700m,2
 -----Related Tasks-----
-"Mixed Task","Start","TP1","TP2","Finish"
+"Mixed Task","","Start","TP1","TP2","Finish",""
 Point=1,"TP1",T1,XX,5148.000N,00406.000W,600m,1
 Point=2,"TP2",T2,XX,5148.500N,00406.500W,650m,1
 "#;
@@ -457,11 +460,13 @@ Point=2,"TP2",T2,XX,5148.500N,00406.500W,650m,1
 
     // `Start` and `Finish` come from the waypoint section. `TP1` and `TP2` are
     // inline waypoints.
-    assert_eq!(cup.tasks[0].waypoint_names.len(), 4);
-    assert_eq!(cup.tasks[0].waypoint_names[0], "Start");
-    assert_eq!(cup.tasks[0].waypoint_names[1], "TP1");
-    assert_eq!(cup.tasks[0].waypoint_names[2], "TP2");
-    assert_eq!(cup.tasks[0].waypoint_names[3], "Finish");
+    assert_eq!(cup.tasks[0].waypoint_names.len(), 6);
+    assert_eq!(cup.tasks[0].waypoint_names[0], "");
+    assert_eq!(cup.tasks[0].waypoint_names[1], "Start");
+    assert_eq!(cup.tasks[0].waypoint_names[2], "TP1");
+    assert_eq!(cup.tasks[0].waypoint_names[3], "TP2");
+    assert_eq!(cup.tasks[0].waypoint_names[4], "Finish");
+    assert_eq!(cup.tasks[0].waypoint_names[5], "");
 
     assert_eq!(cup.tasks[0].points.len(), 2);
 
@@ -482,7 +487,7 @@ fn test_inline_waypoint_roundtrip() {
 "Start","S",XX,5147.809N,00405.003W,500m,2
 "Finish","F",XX,5149.000N,00407.000W,700m,2
 -----Related Tasks-----
-"Test Task","Start","Finish"
+"Test Task","","Start","TP1","Finish",""
 Point=1,"TP1",T1,XX,5148.000N,00406.000W,600m,1
 "#;
 
