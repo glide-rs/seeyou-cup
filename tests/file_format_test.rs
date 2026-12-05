@@ -6,7 +6,7 @@ use seeyou_cup::{CupFile, WaypointStyle};
 #[test]
 fn test_arbitrary_column_order() {
     let input = r#"lat,lon,elev,name,code,country,style,rwdir,rwlen,rwwidth,freq,desc
-5147.809N,00405.003W,525ft,"Cross Hands","CSS",UK,1,,,,"Turn Point"
+5147.809N,00405.003W,525ft,"Cross Hands","CSS",UK,1,,,,,"Turn Point"
 "#;
 
     let (cup, _) = assert_ok!(CupFile::from_str(input));
@@ -15,6 +15,7 @@ fn test_arbitrary_column_order() {
     assert_eq!(cup.waypoints[0].code, "CSS");
     assert_eq!(cup.waypoints[0].country, "UK");
     assert_eq!(cup.waypoints[0].style, WaypointStyle::Waypoint);
+    assert_eq!(cup.waypoints[0].description, "Turn Point");
 }
 
 #[test]
@@ -130,7 +131,7 @@ fn test_file_with_waypoints_and_tasks() {
 "TP1","T1",XX,5148.000N,00406.000W,600m,1
 "Finish","F",XX,5149.000N,00407.000W,700m,2
 -----Related Tasks-----
-"Task 1","Start","TP1","Finish"
+"Task 1","","Start","TP1","Finish",""
 "#;
 
     let (cup, _) = assert_ok!(CupFile::from_str(input));
@@ -144,7 +145,7 @@ fn test_related_tasks_separator() {
     let input = r#"name,code,country,lat,lon,elev,style
 "Waypoint","W",XX,5147.809N,00405.003W,500m,1
 -----Related Tasks-----
-,"Waypoint","Waypoint"
+,"","Waypoint","Waypoint",""
 "#;
 
     let (cup, _) = assert_ok!(CupFile::from_str(input));

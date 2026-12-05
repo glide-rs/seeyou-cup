@@ -11,7 +11,7 @@ fn test_parse_task() {
 "Lesce","LJBL",SI,4621.379N,01410.467E,504.0m,5,144,1130.0m,,123.500,"Home Airfield"
 "Waypoint1","WP1",SI,4622.000N,01411.000E,600m,1,,,,,"Test waypoint"
 -----Related Tasks-----
-"Test Task","LJBL","WP1","LJBL"
+"Test Task","","LJBL","WP1","LJBL",""
 "#;
 
     let (cup, _) = assert_ok!(CupFile::from_str(input));
@@ -21,7 +21,7 @@ fn test_parse_task() {
 
     let task = &cup.tasks[0];
     assert_some_eq!(&task.description, "Test Task");
-    assert_eq!(task.waypoint_names.len(), 3);
+    assert_eq!(task.waypoint_names.len(), 5);
 }
 
 #[test]

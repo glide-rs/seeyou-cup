@@ -217,7 +217,12 @@ fn test_task_basic() {
 
     cup_file.tasks.push(Task {
         description: Some("Test Task".to_string()),
-        waypoint_names: vec!["Start".to_string(), "Finish".to_string()],
+        waypoint_names: vec![
+            String::new(),
+            "Start".to_string(),
+            "Finish".to_string(),
+            String::new(),
+        ],
         options: None,
         observation_zones: vec![],
         points: vec![],
@@ -268,7 +273,12 @@ fn test_task_with_all_features() {
 
     cup_file.tasks.push(Task {
         description: Some("Complex Task".to_string()),
-        waypoint_names: vec!["Start".to_string()],
+        waypoint_names: vec![
+            String::new(),
+            "Start".to_string(),
+            "Inline TP".to_string(),
+            String::new(),
+        ],
         options: Some(TaskOptions {
             no_start: Some("08:30:00".to_string()),
             task_time: Some("05:00:00".to_string()),
@@ -362,9 +372,11 @@ fn test_multiple_tasks() {
     cup_file.tasks.push(Task {
         description: Some("Triangle Task".to_string()),
         waypoint_names: vec![
+            String::new(),
             "Start A".to_string(),
             "Turn Point".to_string(),
             "Start A".to_string(),
+            String::new(),
         ],
         options: Some(TaskOptions {
             no_start: Some("09:00:00".to_string()),
@@ -396,9 +408,11 @@ fn test_multiple_tasks() {
     cup_file.tasks.push(Task {
         description: Some("Out and Return".to_string()),
         waypoint_names: vec![
+            String::new(),
             "Start A".to_string(),
             "Finish B".to_string(),
             "Start A".to_string(),
+            String::new(),
         ],
         options: Some(TaskOptions {
             no_start: None,
@@ -437,7 +451,12 @@ fn test_multiple_tasks() {
 
     cup_file.tasks.push(Task {
         description: None,
-        waypoint_names: vec!["Start A".to_string()],
+        waypoint_names: vec![
+            String::new(),
+            "Start A".to_string(),
+            "Inline Goal".to_string(),
+            String::new(),
+        ],
         options: None,
         observation_zones: vec![ObservationZone {
             index: 1,
@@ -449,7 +468,7 @@ fn test_multiple_tasks() {
             a12: Some(45.0),
             line: Some(true),
         }],
-        points: vec![(2, inline_waypoint)],
+        points: vec![(1, inline_waypoint)],
         multiple_starts: vec![],
     });
 
@@ -463,7 +482,7 @@ fn test_multiple_tasks() {
 
     let task1 = &parsed.tasks[0];
     assert_some_eq!(&task1.description, "Triangle Task");
-    assert_eq!(task1.waypoint_names.len(), 3);
+    assert_eq!(task1.waypoint_names.len(), 5);
     assert!(task1.options.is_some());
     assert_eq!(task1.observation_zones.len(), 1);
 

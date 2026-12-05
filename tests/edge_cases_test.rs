@@ -124,7 +124,7 @@ fn test_unicode_characters_beyond_ascii() {
 #[test]
 fn test_file_with_only_task_section_should_fail() {
     let input = r#"-----Related Tasks-----
-"Task 1","Waypoint1","Waypoint2"
+"Task 1","","Waypoint1","Waypoint2",""
 "#;
     let err = assert_err!(CupFile::from_str(input));
     // The first line is always read as the header line, and the task separator
@@ -137,7 +137,7 @@ fn test_task_with_inline_waypoint_definition() {
     let input = r#"name,code,country,lat,lon,elev,style
 "Start","S","XX",5147.809N,00405.003W,500m,2
 -----Related Tasks-----
-"Task with inline","Start"
+"Task with inline","","Start","Inline TP",""
 Point=1,"Inline TP","T1","XX",5148.000N,00406.000W,600m,1
 "#;
     let (cup, _) = assert_ok!(CupFile::from_str(input));
@@ -157,14 +157,17 @@ fn test_mixed_inline_and_referenced_waypoints() {
 "Start","S","XX",5147.809N,00405.003W,500m,2
 "Finish","F","XX",5149.000N,00407.000W,700m,2
 -----Related Tasks-----
-"Mixed Task","Start","Finish"
+"Mixed Task","","Start","Inline TP","Finish",""
 Point=1,"Inline TP","T1","XX",5148.000N,00406.000W,600m,1
 "#;
     let (cup, _) = assert_ok!(CupFile::from_str(input));
     assert_eq!(cup.waypoints.len(), 2);
     assert_eq!(cup.tasks.len(), 1);
 
-    assert_eq!(cup.tasks[0].waypoint_names, vec!["Start", "Finish"]);
+    assert_eq!(
+        cup.tasks[0].waypoint_names,
+        vec!["", "Start", "Inline TP", "Finish", ""]
+    );
     assert_eq!(cup.tasks[0].points.len(), 1);
     assert_eq!(cup.tasks[0].points[0].1.name, "Inline TP");
 }
@@ -176,7 +179,7 @@ fn test_preserve_all_task_fields_roundtrip() {
 "TP1","T1","XX",5148.000N,00406.000W,600m,1
 "Finish","F","XX",5149.000N,00407.000W,700m,2
 -----Related Tasks-----
-"Complete Task","Start","TP1","Finish"
+"Complete Task","","Start","TP1","Finish",""
 Options,NoStart=12:00:00,TaskTime=03:00:00,WpDis=True,NearDis=0.5km,NearAlt=300m,MinDis=True,RandomOrder=False,MaxPts=1000,BeforePts=300,AfterPts=200,Bonus=100
 ObsZone=0,Style=0,R1=3000m,A1=180,R2=1000m,A2=90,A12=45,Line=True
 ObsZone=1,Style=1,R1=500m,A1=0,R2=0m,A2=0,A12=0,Line=False
