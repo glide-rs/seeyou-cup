@@ -89,9 +89,10 @@ impl Warning {
     /// Returns the line number in the input where the record with the problem
     /// starts.
     ///
-    /// Line numbers count from 1, and the header line is line 1. This holds
-    /// for every record, including records in the task section. Returns
-    /// `None` when the problem belongs to no record.
+    /// Line numbers count from 1 and include blank lines, so the header line
+    /// is line 1 unless blank lines come before it. This holds for every
+    /// record, including records in the task section. Returns `None` when the
+    /// problem belongs to no record.
     pub fn line(&self) -> Option<u64> {
         self.0.line
     }

@@ -17,6 +17,7 @@ use crate::error::{Error, ParseIssue, Warning};
 use crate::parser::column_map::ColumnMap;
 use crate::parser::task::parse_tasks;
 use crate::parser::waypoint::parse_waypoints;
+use csv::StringRecord;
 use encoding_rs::{Encoding as EncodingImpl, UTF_8, WINDOWS_1252};
 use std::borrow::Cow;
 use std::io::Read;
@@ -90,7 +91,8 @@ fn decode_auto(bytes: &[u8]) -> Result<Cow<'_, str>, Error> {
 /// The text is trimmed first, so its first non-blank line is the header line.
 /// [`ColumnMap`] turns it into column positions. The records up to the task
 /// separator line are waypoints ([`parse_waypoints()`]) and the records after
-/// it are tasks ([`parse_tasks()`]).
+/// it are tasks ([`parse_tasks()`]). [`locate_record()`] corrects the line
+/// number of each record, so that it counts the lines of the untrimmed text.
 ///
 /// Returns [`Error::Parse`] when the text is empty or only whitespace, and
 /// when the header line lacks a required column key. The waypoint and task
@@ -98,10 +100,14 @@ fn decode_auto(bytes: &[u8]) -> Result<Cow<'_, str>, Error> {
 /// they recover from. The `csv` reader could also return [`Error::Csv`], but
 /// it never fails on decoded text in memory.
 fn parse_content(content: &str) -> Result<(CupFile, Vec<Warning>), Error> {
-    let content = content.trim();
-    if content.is_empty() {
+    let trimmed = content.trim();
+    if trimmed.is_empty() {
         return Err(ParseIssue::new("Empty file").into());
     }
+
+    let leading = &content[..content.len() - content.trim_start().len()];
+    let leading_lines = leading.matches('\n').count() as u64;
+    let content = trimmed.as_bytes();
 
     let mut warnings = Vec::new();
 
@@ -109,15 +115,44 @@ fn parse_content(content: &str) -> Result<(CupFile, Vec<Warning>), Error> {
     // line, task lines, and the records that follow a task line.
     let mut csv_reader = csv::ReaderBuilder::new()
         .flexible(true)
-        .from_reader(content.as_bytes());
+        .from_reader(content);
 
-    let headers = csv_reader.headers()?;
-    let column_map = ColumnMap::try_from(headers)
-        .map_err(|error| ParseIssue::new(error).with_record(headers))?;
+    let mut headers = csv_reader.headers()?.clone();
+    locate_record(&mut headers, content, leading_lines);
+    let column_map = ColumnMap::try_from(&headers)
+        .map_err(|error| ParseIssue::new(error).with_record(&headers))?;
 
-    let mut csv_iter = csv_reader.records();
+    let mut csv_iter = csv_reader.records().map(|result| {
+        result.map(|mut record| {
+            locate_record(&mut record, content, leading_lines);
+            record
+        })
+    });
     let waypoints = parse_waypoints(&mut csv_iter, &column_map, &mut warnings)?;
     let tasks = parse_tasks(&mut csv_iter, &column_map, &mut warnings)?;
 
     Ok((CupFile { waypoints, tasks }, warnings))
+}
+
+/// Sets the line number of `record` to the line where the record starts.
+///
+/// The `csv` reader takes the position of a record right after the end of the
+/// previous record. That is before the empty lines that the reader skips, and
+/// with CRLF line endings before the `\n` of the previous line ending. This
+/// counts the line endings between that position and the first byte of the
+/// record in `content`, and adds `leading_lines` for the lines that were
+/// trimmed off before `content`.
+fn locate_record(record: &mut StringRecord, content: &[u8], leading_lines: u64) {
+    let Some(mut position) = record.position().cloned() else {
+        return;
+    };
+
+    let start = position.byte() as usize;
+    let line_endings = content[start..]
+        .iter()
+        .take_while(|&&byte| byte == b'\r' || byte == b'\n');
+    let skipped_lines = line_endings.filter(|&&byte| byte == b'\n').count() as u64;
+
+    position.set_line(position.line() + skipped_lines + leading_lines);
+    record.set_position(Some(position));
 }

@@ -200,3 +200,76 @@ STARTS="Start","Start2"
 
     assert!(!task.multiple_starts.is_empty());
 }
+
+#[test]
+fn test_line_numbers_with_leading_blank_lines() {
+    let input = "\n\nname,code,country,lat,lon,elev,style\nA,A,DE,4800.000N,01100.000E,0m,99\n";
+    let (_, warnings) = assert_ok!(CupFile::from_str(input));
+    insta::assert_compact_debug_snapshot!(warnings, @r#"[Warning(ParseIssue { message: "Ignored field: Unknown waypoint style: '99'", line: Some(4) })]"#);
+}
+
+#[test]
+fn test_line_numbers_with_leading_blank_lines_in_header_error() {
+    let input = "\n\nname,code,country,lat,lon,elev\n";
+    let err = assert_err!(CupFile::from_str(input));
+    insta::assert_snapshot!(err, @"Parse error on line 3: Missing required column: style");
+}
+
+#[test]
+fn test_line_numbers_with_blank_lines_between_records() {
+    let input = "name,code,country,lat,lon,elev,style\n\
+        A,A,DE,4800.000N,01100.000E,0m,1\n\
+        \n\
+        B,B,DE,4800.000N,01100.000E,0m,99\n";
+    let (_, warnings) = assert_ok!(CupFile::from_str(input));
+    insta::assert_compact_debug_snapshot!(warnings, @r#"[Warning(ParseIssue { message: "Ignored field: Unknown waypoint style: '99'", line: Some(4) })]"#);
+}
+
+#[test]
+fn test_line_numbers_with_crlf_line_endings() {
+    let input = "name,code,country,lat,lon,elev,style\r\n\
+        A,A,DE,4800.000N,01100.000E,0m,99\r\n";
+    let (_, warnings) = assert_ok!(CupFile::from_str(input));
+    insta::assert_compact_debug_snapshot!(warnings, @r#"[Warning(ParseIssue { message: "Ignored field: Unknown waypoint style: '99'", line: Some(2) })]"#);
+}
+
+#[test]
+fn test_line_numbers_with_crlf_blank_lines_between_records() {
+    let input = "name,code,country,lat,lon,elev,style\r\n\
+        A,A,DE,4800.000N,01100.000E,0m,1\r\n\
+        \r\n\
+        \r\n\
+        B,B,DE,4800.000N,01100.000E,0m,99\r\n";
+    let (_, warnings) = assert_ok!(CupFile::from_str(input));
+    insta::assert_compact_debug_snapshot!(warnings, @r#"[Warning(ParseIssue { message: "Ignored field: Unknown waypoint style: '99'", line: Some(5) })]"#);
+}
+
+#[test]
+fn test_line_numbers_in_task_section_errors() {
+    let input = "name,code,country,lat,lon,elev,style\n\
+        -----Related Tasks-----\n\
+        \"Task\",\"A\",\"B\"\n\
+        ObsZone=x,Style=1\n";
+    let err = assert_err!(CupFile::from_str(input));
+    insta::assert_snapshot!(err, @"Parse error on line 4: Missing ObsZone index");
+}
+
+#[test]
+fn test_line_numbers_in_inline_waypoint_errors() {
+    let input = "name,code,country,lat,lon,elev,style\n\
+        -----Related Tasks-----\n\
+        \"Task\",\"A\",\"B\"\n\
+        Point=1,\"A\",A,DE,invalid,01100.000E,0m,1\n";
+    let err = assert_err!(CupFile::from_str(input));
+    insta::assert_snapshot!(err, @"Parse error on line 4: Invalid latitude format: 'invalid' (expected 9 characters, got 7)");
+}
+
+#[test]
+fn test_line_numbers_in_inline_waypoint_warnings() {
+    let input = "name,code,country,lat,lon,elev,style\n\
+        -----Related Tasks-----\n\
+        \"Task\",\"A\",\"B\"\n\
+        Point=1,\"A\",A,DE,4800.000N,01100.000E,0m,99\n";
+    let (_, warnings) = assert_ok!(CupFile::from_str(input));
+    insta::assert_compact_debug_snapshot!(warnings, @r#"[Warning(ParseIssue { message: "Ignored field: Unknown waypoint style: '99'", line: Some(4) })]"#);
+}

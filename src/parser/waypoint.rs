@@ -18,7 +18,7 @@ use csv::StringRecord;
 /// function fail. Returns [`Error::Csv`] only when the `csv` reader fails,
 /// which does not happen for decoded text in memory.
 pub fn parse_waypoints(
-    csv_iter: &mut csv::StringRecordsIter<&[u8]>,
+    csv_iter: &mut impl Iterator<Item = Result<StringRecord, csv::Error>>,
     column_map: &ColumnMap,
     warnings: &mut Vec<Warning>,
 ) -> Result<Vec<Waypoint>, Error> {
