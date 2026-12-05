@@ -19,7 +19,7 @@ use csv::StringRecord;
 /// [`parse_inline_waypoint_line_with_index()`] reject. The `csv` reader does
 /// not fail on decoded text in memory, so [`Error::Csv`] does not occur.
 pub fn parse_tasks(
-    csv_iter: &mut csv::StringRecordsIter<&[u8]>,
+    csv_iter: &mut impl Iterator<Item = Result<StringRecord, csv::Error>>,
     column_map: &ColumnMap,
     warnings: &mut Vec<Warning>,
 ) -> Result<Vec<Task>, Error> {
