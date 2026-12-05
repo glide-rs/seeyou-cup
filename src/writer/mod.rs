@@ -1,3 +1,8 @@
+//! Serializes a [`CupFile`] to CUP text and encodes it.
+//!
+//! [`write()`] is the entry point behind
+//! [`CupFile::to_writer_with_encoding()`], which describes the output format.
+
 mod basics;
 mod task;
 mod waypoint;
@@ -11,6 +16,12 @@ use csv::Writer;
 use encoding_rs::{Encoding as EncodingImpl, UTF_8, WINDOWS_1252};
 use std::io::Write;
 
+/// Writes `cup_file` to `writer` as a CUP file in the given `encoding`.
+///
+/// Returns [`Error::Encoding`] when `encoding` is
+/// [`Encoding::Windows1252`] and the text contains a character that
+/// Windows-1252 can't represent. [`Encoding::Utf8`] never fails this way.
+/// Returns [`Error::Io`] when writing the encoded bytes to `writer` fails.
 pub fn write<W: Write>(cup_file: &CupFile, mut writer: W, encoding: Encoding) -> Result<(), Error> {
     let content = format_cup_file(cup_file)?;
 
@@ -31,6 +42,16 @@ pub fn write<W: Write>(cup_file: &CupFile, mut writer: W, encoding: Encoding) ->
     Ok(())
 }
 
+/// Builds the complete CUP text for `cup_file`: the waypoint section and,
+/// when there are tasks, the task section.
+///
+/// Each task's records come from [`format_task()`] and are followed by
+/// `\n`.
+///
+/// This function returns `Result` because the `csv` writer and the UTF-8
+/// conversion are fallible, but it never returns an error. The `csv` writer
+/// writes into memory, every record has the same 14 fields as the header
+/// line, and its output is valid UTF-8 because all inputs are `&str`.
 fn format_cup_file(cup_file: &CupFile) -> Result<String, Error> {
     let mut output = Vec::new();
     let mut csv_writer = Writer::from_writer(&mut output);

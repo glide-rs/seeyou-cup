@@ -1,49 +1,73 @@
+//! Writes one [`Task`] as the records of the task section.
+//!
+//! A task produces these records, in this order:
+//!
+//! 1. The task line: the [description](Task::description) followed by the
+//!    [waypoint names](Task::waypoint_names).
+//! 2. The `Options` record, when the task has [task options](Task::options).
+//! 3. One `ObsZone=N` record per [observation zone](Task::observation_zones).
+//! 4. One `Point=N` record per [inline waypoint](Task::points).
+//! 5. The `STARTS=` record, when the task has
+//!    [multiple starts](Task::multiple_starts).
+//!
+//! The task line and the `Point=N` records go through the `csv` writer. The
+//! `Options`, `ObsZone=N` and `STARTS=` records are joined with commas by
+//! hand.
+//!
+//! [`CupFile::to_writer_with_encoding()`](crate::CupFile::to_writer_with_encoding)
+//! describes the resulting quoting and value formats.
+
 use crate::writer::basics;
 use crate::{Error, ObservationZone, Task, TaskOptions, Waypoint};
 use csv::Writer;
 
+/// Formats all records of `task`, separated by `\n`, without a line break
+/// after the last record.
+///
+/// A missing description becomes an empty first field. See the
+/// [module docs](self) for the record order.
+///
+/// This function returns `Result` because the `csv` writer and the UTF-8
+/// conversion are fallible, but it never returns an error. The `csv`
+/// writers write single records into memory, and their output is valid
+/// UTF-8 because all inputs are `&str`.
 pub fn format_task(task: &Task) -> Result<String, Error> {
     let mut result = String::new();
 
-    // Write the task line with waypoint names
     {
         let mut output = Vec::new();
         let mut csv_writer = Writer::from_writer(&mut output);
 
         let mut record = vec![task.description.as_deref().unwrap_or("").to_string()];
 
-        // Add all waypoint names to the task line
         for name in &task.waypoint_names {
             record.push(name.clone());
         }
 
         csv_writer.write_record(&record)?;
         csv_writer.flush()?;
-        drop(csv_writer); // Explicitly drop to release borrow
+        drop(csv_writer);
 
         let task_line = String::from_utf8(output).map_err(|e| Error::Encoding(e.to_string()))?;
+        // Removes the line terminator that the `csv` writer adds.
         result.push_str(task_line.trim_end());
     }
 
-    // Write task options if present
     if let Some(options) = &task.options {
         result.push('\n');
         result.push_str(&format_task_options(options)?);
     }
 
-    // Write observation zones
     for obs_zone in &task.observation_zones {
         result.push('\n');
         result.push_str(&format_observation_zone(obs_zone)?);
     }
 
-    // Write inline waypoints as separate Point= lines
     for (idx, waypoint) in &task.points {
         result.push('\n');
         result.push_str(&format_inline_waypoint_line(*idx as usize, waypoint)?);
     }
 
-    // Write multiple starts if present
     if !task.multiple_starts.is_empty() {
         result.push('\n');
         result.push_str(&format_multiple_starts(&task.multiple_starts)?);
@@ -52,6 +76,13 @@ pub fn format_task(task: &Task) -> Result<String, Error> {
     Ok(result)
 }
 
+/// Formats `options` as an `Options` record, such as
+/// `Options,NoStart=12:34:56,WpDis=False,NearDis=0.7km`.
+///
+/// Only the options that are set are written, in this order: `NoStart`,
+/// `TaskTime`, `WpDis`, `NearDis`, `NearAlt`, `MinDis`, `RandomOrder`,
+/// `MaxPts`, `BeforePts`, `AfterPts`, `Bonus`. `NoStart` and `TaskTime` are
+/// written as stored. Never returns an error.
 fn format_task_options(options: &TaskOptions) -> Result<String, Error> {
     let mut parts = vec!["Options".to_string()];
 
@@ -95,6 +126,13 @@ fn format_task_options(options: &TaskOptions) -> Result<String, Error> {
     Ok(parts.join(","))
 }
 
+/// Formats `obs_zone` as an `ObsZone=N` record, such as
+/// `ObsZone=0,Style=2,R1=400m,A1=180,Line=True`.
+///
+/// The [index](ObservationZone::index) and the observation zone direction
+/// (`Style`, as its number) are always written. The optional values follow
+/// when set, in this order: `R1`, `A1`, `R2`, `A2`, `A12`, `Line`. Never
+/// returns an error.
 fn format_observation_zone(obs_zone: &ObservationZone) -> Result<String, Error> {
     let mut parts = vec![
         format!("ObsZone={}", obs_zone.index),
@@ -123,21 +161,33 @@ fn format_observation_zone(obs_zone: &ObservationZone) -> Result<String, Error> 
     Ok(parts.join(","))
 }
 
+/// Formats the names of the multiple starts as a `STARTS=` record, such as
+/// `STARTS="Start1","Start2"`.
+///
+/// Every name is wrapped in double quotes. Never returns an error.
 fn format_multiple_starts(starts: &[String]) -> Result<String, Error> {
-    // Format: STARTS="Start1","Start2","Start3"
     let quoted_starts: Vec<String> = starts.iter().map(|s| format!("\"{}\"", s)).collect();
     Ok(format!("STARTS={}", quoted_starts.join(",")))
 }
 
+/// Formats an inline waypoint as a `Point=N` record, such as
+/// `Point=1,Point_3,PNT_3,,4627.136N,01412.856E,0m,1,,,,,,,`.
+///
+/// `index` is written unchanged as the `N` of `Point=N`. The waypoint fields
+/// follow in the order of the header line and use the same formatting as
+/// [`write_waypoint()`](crate::writer::waypoint::write_waypoint).
+///
+/// This function returns `Result` because the `csv` writer and the UTF-8
+/// conversion are fallible, but it never returns an error. The `csv` writer
+/// writes a single record into memory, and its output is valid UTF-8 because
+/// all inputs are `&str`.
 fn format_inline_waypoint_line(index: usize, waypoint: &Waypoint) -> Result<String, Error> {
-    // Format: Point=1,"Point_3",PNT_3,,4627.136N,01412.856E,0.0m,1,,,,,,,
     let pics = if waypoint.pictures.is_empty() {
         String::new()
     } else {
         waypoint.pictures.join(";")
     };
 
-    // Create a CSV writer to properly format the waypoint data
     let mut output = Vec::new();
     {
         let mut csv_writer = Writer::from_writer(&mut output);
@@ -173,5 +223,6 @@ fn format_inline_waypoint_line(index: usize, waypoint: &Waypoint) -> Result<Stri
     }
 
     let waypoint_line = String::from_utf8(output).map_err(|e| Error::Encoding(e.to_string()))?;
+    // Removes the line terminator that the `csv` writer adds.
     Ok(waypoint_line.trim_end().to_string())
 }
