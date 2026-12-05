@@ -1,3 +1,17 @@
+//! Parses the coordinates of a waypoint record.
+//!
+//! See [`Waypoint::latitude`](crate::Waypoint::latitude) and
+//! [`Waypoint::longitude`](crate::Waypoint::longitude) for the formats.
+
+/// Parses a latitude in degrees and decimal minutes, such as `5107.830N`,
+/// into decimal degrees.
+///
+/// See [`Waypoint::latitude`](crate::Waypoint::latitude) for the format. The
+/// result is positive north of the equator.
+///
+/// Returns an error message when the input is shorter than 9 bytes, when a
+/// character is out of place, when the minutes are 60 or more, or when the
+/// result is outside -90 to 90 degrees.
 pub fn parse_latitude(s: &str) -> Result<f64, String> {
     let bytes = s.as_bytes();
     let bytes_len = bytes.len();
@@ -20,6 +34,8 @@ pub fn parse_latitude(s: &str) -> Result<f64, String> {
         ));
     }
 
+    // The checks above leave only ASCII digits and one `.` before the
+    // hemisphere letter, so the slices fall on character boundaries and parse.
     let degrees: u8 = s[0..2].parse().unwrap();
     let minutes: f64 = s[2..bytes_len - 1].parse().unwrap();
     if !(0.0..60.0).contains(&minutes) {
@@ -34,7 +50,6 @@ pub fn parse_latitude(s: &str) -> Result<f64, String> {
         decimal_degrees = -decimal_degrees;
     }
 
-    // Validate range
     if !(-90.0..=90.0).contains(&decimal_degrees) {
         return Err(format!(
             "Latitude out of range: '{decimal_degrees}' (must be between -90 and 90)",
@@ -44,6 +59,15 @@ pub fn parse_latitude(s: &str) -> Result<f64, String> {
     Ok(decimal_degrees)
 }
 
+/// Parses a longitude in degrees and decimal minutes, such as `01410.467E`,
+/// into decimal degrees.
+///
+/// See [`Waypoint::longitude`](crate::Waypoint::longitude) for the format.
+/// The result is positive east of the prime meridian.
+///
+/// Returns an error message when the input is shorter than 10 bytes, when a
+/// character is out of place, when the minutes are 60 or more, or when the
+/// result is outside -180 to 180 degrees.
 pub fn parse_longitude(s: &str) -> Result<f64, String> {
     let bytes = s.as_bytes();
     let bytes_len = bytes.len();
@@ -66,6 +90,8 @@ pub fn parse_longitude(s: &str) -> Result<f64, String> {
         ));
     }
 
+    // The checks above leave only ASCII digits and one `.` before the
+    // hemisphere letter, so the slices fall on character boundaries and parse.
     let degrees: u16 = s[0..3].parse().unwrap();
     let minutes: f64 = s[3..bytes_len - 1].parse().unwrap();
     if !(0.0..60.0).contains(&minutes) {
@@ -80,7 +106,6 @@ pub fn parse_longitude(s: &str) -> Result<f64, String> {
         decimal_degrees = -decimal_degrees;
     }
 
-    // Validate range
     if !(-180.0..=180.0).contains(&decimal_degrees) {
         return Err(format!(
             "Longitude out of range: '{decimal_degrees}' (must be between -180 and 180)",
@@ -114,6 +139,7 @@ mod tests {
         }
     }
 
+    // Checks only that arbitrary printable input never panics.
     #[test]
     fn test_latitude_proptest() {
         proptest!(|(s in "\\PC*")| { let _ = parse_latitude(&s); });
@@ -151,11 +177,14 @@ mod tests {
         }
     }
 
+    // Checks only that arbitrary printable input never panics.
     #[test]
     fn test_longitude_proptest() {
         proptest!(|(s in "\\PC*")| { let _ = parse_longitude(&s); });
     }
 
+    // Builds well-formed longitudes with up to 999 degrees and up to 99.999
+    // minutes, and checks that exactly those within 180 degrees are accepted.
     #[test]
     fn test_longitude_numeric_proptest() {
         proptest!(|(degrees in 0u16..1000, minutes in 0u32..100_000, hemisphere in "[EW]")| {

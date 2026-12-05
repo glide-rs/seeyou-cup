@@ -1,3 +1,5 @@
+//! Parses the waypoint section and single waypoint records.
+
 use crate::error::ParseIssue;
 use crate::parser::TASK_SEPARATOR;
 use crate::parser::basics::{parse_latitude, parse_longitude};
@@ -5,6 +7,16 @@ use crate::parser::column_map::ColumnMap;
 use crate::{Error, Warning, Waypoint, WaypointStyle};
 use csv::StringRecord;
 
+/// Parses waypoint records until the task separator line or the end of the
+/// input.
+///
+/// Consumes the task separator line, so `csv_iter` continues with the first
+/// record of the task section.
+///
+/// A record that [`parse_waypoint()`] rejects is skipped with a [`Warning`]
+/// that starts with `Skipped waypoint:`, so waypoint problems never make this
+/// function fail. Returns [`Error::Csv`] only when the `csv` reader fails,
+/// which does not happen for decoded text in memory.
 pub fn parse_waypoints(
     csv_iter: &mut csv::StringRecordsIter<&[u8]>,
     column_map: &ColumnMap,
@@ -14,6 +26,9 @@ pub fn parse_waypoints(
     for result in csv_iter {
         let record = result?;
 
+        // The task separator line also arrives as a CSV record. Its fields
+        // joined without commas equal the line text, so trailing empty fields,
+        // such as in `-----Related Tasks-----,,`, still match.
         let line = record.as_slice();
         if line == TASK_SEPARATOR {
             break;
@@ -31,6 +46,25 @@ pub fn parse_waypoints(
     Ok(waypoints)
 }
 
+/// Parses one waypoint record into a [`Waypoint`], using `column_map` to find
+/// each field.
+///
+/// A field that the record is too short to contain counts as empty.
+///
+/// Returns an error message, and pushes no warning, when the name is empty or
+/// the latitude, longitude or elevation is empty or invalid. The caller
+/// decides whether that skips the waypoint or stops parsing.
+///
+/// Pushes a [`Warning`] that starts with `Ignored field:` and keeps the
+/// waypoint for these problems:
+///
+/// - An unknown [waypoint style](WaypointStyle) becomes
+///   [`WaypointStyle::Unknown`], as the CUP specification requires.
+/// - An invalid runway direction, runway length or runway width becomes
+///   `None`.
+///
+/// Empty runway fields become `None` without a warning. The code, country,
+/// frequency, description and user data are copied without checks.
 pub fn parse_waypoint(
     column_map: &ColumnMap,
     record: &StringRecord,
@@ -128,6 +162,10 @@ pub fn parse_waypoint(
     })
 }
 
+/// Maps the `style` field to a [`WaypointStyle`].
+///
+/// Accepts only the exact values `0` to `21`. Returns `None` for anything
+/// else, including surrounding whitespace or leading zeros.
 fn parse_waypoint_style(s: &str) -> Option<WaypointStyle> {
     Some(match s {
         "0" => WaypointStyle::Unknown,
@@ -156,11 +194,18 @@ fn parse_waypoint_style(s: &str) -> Option<WaypointStyle> {
     })
 }
 
+/// Parses the `rwdir` field as a whole number of degrees.
+///
+/// Returns an error message when the field is not a number from 0 to 65535.
+/// Values above 359 are accepted.
 fn parse_runway_direction(s: &str) -> Result<u16, String> {
     s.parse()
         .map_err(|_| format!("Invalid runway direction: '{s}'"))
 }
 
+/// Splits the `pics` field into file names at each `;`.
+///
+/// Trims each name and drops empty names.
 fn parse_pictures(s: &str) -> Vec<String> {
     s.split(';')
         .map(|p| p.trim().to_string())

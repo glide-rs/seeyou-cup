@@ -1,5 +1,25 @@
+//! Maps the column keys of the header line to column positions.
+
 use csv::StringRecord;
 
+/// The position of each known column key in the header line.
+///
+/// Each struct field holds the 0-based index of a field in a record.
+///
+/// The header line is the first line of a CUP file. Each of its fields is a
+/// column key, such as `name`, `lat` or `rwdir`, and names the meaning of the
+/// field at the same position in every waypoint record. Columns may appear in
+/// any order.
+///
+/// - A column key matches when it equals a known key after lowercasing, so
+///   `Name` and `NAME` both match `name`. Surrounding whitespace is not
+///   removed.
+/// - The keys `name`, `code`, `country`, `lat`, `lon`, `elev` and `style` are
+///   required. The other keys are optional because the CUP specification lets
+///   a file leave out the columns after `style`. Their struct fields are
+///   `None` when the header line lacks them.
+/// - Unknown column keys are ignored.
+/// - When a column key appears more than once, the parser uses the last one.
 pub struct ColumnMap {
     pub name: usize,
     pub code: usize,
@@ -20,6 +40,11 @@ pub struct ColumnMap {
 impl TryFrom<&StringRecord> for ColumnMap {
     type Error = String;
 
+    /// Builds the map from the header line `record`.
+    ///
+    /// Returns an error message naming the first missing required column key,
+    /// checked in the order `name`, `code`, `country`, `lat`, `lon`, `elev`,
+    /// `style`.
     fn try_from(record: &StringRecord) -> Result<Self, Self::Error> {
         let mut name = None;
         let mut code = None;
