@@ -1,3 +1,5 @@
+//! Tests for reading column order, quoting, empty fields and tasks.
+
 use claims::{assert_none, assert_ok, assert_some_eq};
 use seeyou_cup::{CupFile, WaypointStyle};
 
@@ -40,8 +42,8 @@ fn test_header_with_subset_of_fields() {
     let (cup, _) = assert_ok!(CupFile::from_str(input));
     assert_eq!(cup.waypoints.len(), 2);
     assert_eq!(cup.waypoints[0].name, "Waypoint1");
-    assert_eq!(cup.waypoints[0].code, ""); // Empty string default
-    assert_eq!(cup.waypoints[0].country, ""); // Empty string default
+    assert_eq!(cup.waypoints[0].code, "");
+    assert_eq!(cup.waypoints[0].country, "");
 }
 
 #[test]

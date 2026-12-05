@@ -1,3 +1,5 @@
+//! Tests for parsing elevations, runway dimensions and distances.
+
 use claims::assert_err;
 use proptest::proptest;
 use seeyou_cup::{Distance, Elevation, RunwayDimension};
