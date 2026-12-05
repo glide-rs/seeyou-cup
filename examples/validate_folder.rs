@@ -1,10 +1,11 @@
 //! Reads every CUP file in a folder and reports which ones fail to parse.
 //!
 //! The program checks only the files directly in the folder whose extension is
-//! a lowercase `cup`, in sorted path order. For each file it prints the number
-//! of waypoints and tasks, or the error. A file that parses with warnings
-//! counts as successful, and the program prints each of its warnings. Folder
-//! entries that can't be read are reported on standard error and skipped.
+//! `cup` in any case, such as `.cup` or `.CUP`, in sorted path order. For each
+//! file it prints the number of waypoints and tasks, or the error. A file that
+//! parses with warnings counts as successful, and the program prints each of
+//! its warnings. Folder entries that can't be read are reported on standard
+//! error and skipped.
 //!
 //! The program exits with status 1 when it gets the wrong number of arguments,
 //! when the folder can't be read, or when at least one file fails to parse.
@@ -49,7 +50,8 @@ fn main() {
         };
 
         let path = entry.path();
-        if path.extension().and_then(|s| s.to_str()) == Some("cup") {
+        let extension = path.extension().and_then(|s| s.to_str());
+        if extension.is_some_and(|ext| ext.eq_ignore_ascii_case("cup")) {
             cup_files.push(path);
         }
     }
