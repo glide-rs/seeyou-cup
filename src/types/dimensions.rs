@@ -7,23 +7,24 @@ use std::fmt::{Display, Formatter};
 /// [`FromStr`] implementations.
 ///
 /// The arguments are the type's attributes and docs, its name, the name used
-/// in parse error messages, and the `Variant = "suffix"` pairs. The type must
-/// have a `Meters` variant, because a value without a unit suffix is in
-/// meters. Parsing tries the suffixes in the listed order, so a suffix that
-/// ends another suffix (`m` ends `km` and `nm`) must come after it.
+/// in parse error messages, and the `Variant = "suffix"` pairs, each with its
+/// own docs. The type must have a `Meters` variant, because a value without a
+/// unit suffix is in meters. Parsing tries the suffixes in the listed order,
+/// so a suffix that ends another suffix (`m` ends `km` and `nm`) must come
+/// after it.
 macro_rules! dimension_enum {
     (
         $(#[$meta:meta])*
         $name:ident,
         $display_name:literal,
         [
-            $( $variant:ident = $suffix:literal ),* $(,)?
+            $( $(#[$variant_meta:meta])* $variant:ident = $suffix:literal ),* $(,)?
         ]
     ) => {
         $(#[$meta])*
         #[derive(Debug, Clone, PartialEq, PartialOrd)]
         pub enum $name {
-            $( $variant(f64) ),*
+            $( $(#[$variant_meta])* $variant(f64) ),*
         }
 
         /// Writes the number in its shortest form followed by the unit
@@ -115,7 +116,12 @@ dimension_enum!(
     /// ```
     Elevation,
     "elevation",
-    [Feet = "ft", Meters = "m"]
+    [
+        /// A height in feet, written with the suffix `ft`.
+        Feet = "ft",
+        /// A height in meters, written with the suffix `m` or without a suffix.
+        Meters = "m",
+    ]
 );
 
 impl Elevation {
@@ -182,7 +188,14 @@ dimension_enum!(
     /// ```
     RunwayDimension,
     "runway dimension",
-    [NauticalMiles = "nm", StatuteMiles = "ml", Meters = "m"]
+    [
+        /// A length in nautical miles, written with the suffix `nm`.
+        NauticalMiles = "nm",
+        /// A length in statute miles, written with the suffix `ml`.
+        StatuteMiles = "ml",
+        /// A length in meters, written with the suffix `m` or without a suffix.
+        Meters = "m",
+    ]
 );
 
 impl RunwayDimension {
@@ -249,9 +262,14 @@ dimension_enum!(
     Distance,
     "distance",
     [
+        /// A distance in kilometers, written with the suffix `km`.
         Kilometers = "km",
+        /// A distance in nautical miles, written with the suffix `nm`.
         NauticalMiles = "nm",
+        /// A distance in statute miles, written with the suffix `ml`.
         StatuteMiles = "ml",
+        /// A distance in meters, written with the suffix `m` or without a
+        /// suffix.
         Meters = "m",
     ]
 );
