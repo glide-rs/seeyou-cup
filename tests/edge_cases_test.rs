@@ -251,7 +251,7 @@ fn test_line_numbers_in_task_section_errors() {
         \"Task\",\"A\",\"B\"\n\
         ObsZone=x,Style=1\n";
     let err = assert_err!(CupFile::from_str(input));
-    insta::assert_snapshot!(err, @"Parse error: Missing ObsZone index");
+    insta::assert_snapshot!(err, @"Parse error on line 4: Missing ObsZone index");
 }
 
 #[test]
@@ -261,7 +261,7 @@ fn test_line_numbers_in_inline_waypoint_errors() {
         \"Task\",\"A\",\"B\"\n\
         Point=1,\"A\",A,DE,invalid,01100.000E,0m,1\n";
     let err = assert_err!(CupFile::from_str(input));
-    insta::assert_snapshot!(err, @"Parse error: Invalid latitude format: 'invalid' (expected 9 characters, got 7)");
+    insta::assert_snapshot!(err, @"Parse error on line 4: Invalid latitude format: 'invalid' (expected 9 characters, got 7)");
 }
 
 #[test]
@@ -271,5 +271,5 @@ fn test_line_numbers_in_inline_waypoint_warnings() {
         \"Task\",\"A\",\"B\"\n\
         Point=1,\"A\",A,DE,4800.000N,01100.000E,0m,99\n";
     let (_, warnings) = assert_ok!(CupFile::from_str(input));
-    insta::assert_compact_debug_snapshot!(warnings, @r#"[Warning(ParseIssue { message: "Ignored field: Unknown waypoint style: '99'", line: None })]"#);
+    insta::assert_compact_debug_snapshot!(warnings, @r#"[Warning(ParseIssue { message: "Ignored field: Unknown waypoint style: '99'", line: Some(4) })]"#);
 }

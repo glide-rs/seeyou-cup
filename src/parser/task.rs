@@ -42,7 +42,7 @@ pub fn parse_tasks(
             continue;
         }
 
-        let mut task = parse_task_line(&record)?;
+        let mut task = parse_task_line(&record).map_err(|issue| issue.with_record(&record))?;
 
         // Peeking leaves the next task line in the iterator for the outer
         // loop, which starts a new task with it.
@@ -54,14 +54,18 @@ pub fn parse_tasks(
             let next_line = record.as_byte_record().as_slice();
 
             if next_line.starts_with(b"Options") {
-                task.options = Some(parse_options_line(record)?);
+                let options =
+                    parse_options_line(record).map_err(|issue| issue.with_record(record))?;
+                task.options = Some(options);
                 csv_iter.next();
             } else if next_line.starts_with(b"ObsZone=") {
-                task.observation_zones.push(parse_obszone_line(record)?);
+                let zone = parse_obszone_line(record).map_err(|issue| issue.with_record(record))?;
+                task.observation_zones.push(zone);
                 csv_iter.next();
             } else if next_line.starts_with(b"Point=") {
                 let (point_index, inline_waypoint) =
-                    parse_inline_waypoint_line_with_index(record, column_map, warnings)?;
+                    parse_inline_waypoint_line_with_index(record, column_map, warnings)
+                        .map_err(|issue| issue.with_record(record))?;
                 task.points.push((point_index as u32, inline_waypoint));
                 csv_iter.next();
             } else if next_line.starts_with(b"STARTS=") {
@@ -84,9 +88,9 @@ pub fn parse_tasks(
 /// field is a waypoint name, kept as written, including empty names. The task
 /// options, observation zones, inline waypoints and multiple starts stay
 /// empty. Returns an error for a record without fields.
-fn parse_task_line(record: &StringRecord) -> Result<Task, Error> {
+fn parse_task_line(record: &StringRecord) -> Result<Task, ParseIssue> {
     if record.is_empty() {
-        return Err(ParseIssue::new("Empty task line").into());
+        return Err(ParseIssue::new("Empty task line"));
     }
 
     let description = if record.get(0).map(|s| s.is_empty()).unwrap_or(true) {
@@ -122,7 +126,7 @@ fn parse_task_line(record: &StringRecord) -> Result<Task, Error> {
 ///   become `None`.
 ///
 /// See [`TaskOptions`] for how each key is read.
-fn parse_options_line(record: &StringRecord) -> Result<TaskOptions, Error> {
+fn parse_options_line(record: &StringRecord) -> Result<TaskOptions, ParseIssue> {
     let mut options = TaskOptions {
         no_start: None,
         task_time: None,
@@ -176,7 +180,7 @@ fn parse_options_line(record: &StringRecord) -> Result<TaskOptions, Error> {
 /// - Invalid `A1`, `A2` and `A12` values, which become `None`.
 ///
 /// See [`ObservationZone`] for how each key is read.
-fn parse_obszone_line(record: &StringRecord) -> Result<ObservationZone, Error> {
+fn parse_obszone_line(record: &StringRecord) -> Result<ObservationZone, ParseIssue> {
     let mut index = None;
     let mut style = None;
     let mut r1 = None;
@@ -258,7 +262,7 @@ fn parse_inline_waypoint_line_with_index(
     record: &StringRecord,
     column_map: &ColumnMap,
     warnings: &mut Vec<Warning>,
-) -> Result<(usize, Waypoint), Error> {
+) -> Result<(usize, Waypoint), ParseIssue> {
     let point_idx_str = record[0].trim_start_matches("Point=");
     let point_index = point_idx_str
         .parse::<usize>()
@@ -267,10 +271,13 @@ fn parse_inline_waypoint_line_with_index(
     // After the `Point=N` field the fields follow the header line's column
     // order. Dropping that field lines them up with the positions in
     // `column_map`, so the waypoint parser can read them unchanged.
-    let waypoint_record = StringRecord::from(record.iter().skip(1).collect::<Vec<_>>());
+    // Keeping the position makes the warnings that `parse_waypoint()` pushes
+    // point to this record.
+    let mut waypoint_record = StringRecord::from(record.iter().skip(1).collect::<Vec<_>>());
+    waypoint_record.set_position(record.position().cloned());
 
     let waypoint = waypoint::parse_waypoint(column_map, &waypoint_record, warnings)
-        .map_err(|error| ParseIssue::new(error).with_record(&waypoint_record))?;
+        .map_err(ParseIssue::new)?;
 
     Ok((point_index, waypoint))
 }
