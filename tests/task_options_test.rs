@@ -1,3 +1,6 @@
+//! Tests for parsing task options, observation zones, multiple starts and
+//! inline waypoints.
+
 use claims::{assert_matches, assert_ok, assert_some, assert_some_eq};
 use seeyou_cup::{CupFile, Distance, Elevation, ObsZoneStyle, WaypointStyle};
 
@@ -400,10 +403,9 @@ Point=1,"TP1",T1,XX,5148.000N,00406.000W,600m,1
 
     let (cup, _) = assert_ok!(CupFile::from_str(input));
     assert_eq!(cup.tasks.len(), 1);
-    assert_eq!(cup.tasks[0].waypoint_names.len(), 2); // "Start" and "Finish"
-    assert_eq!(cup.tasks[0].points.len(), 1); // One inline waypoint
+    assert_eq!(cup.tasks[0].waypoint_names.len(), 2);
+    assert_eq!(cup.tasks[0].points.len(), 1);
 
-    // Check that the inline waypoint was parsed correctly
     let (point_index, waypoint) = &cup.tasks[0].points[0];
     assert_eq!(*point_index, 1);
     assert_eq!(waypoint.name, "TP1");
@@ -423,7 +425,6 @@ Point=1,"Airport",AIRP,SI,4621.379N,01410.467E,504.0m,5,144,1130.0m,30m,123.500,
 
     let (cup, _) = assert_ok!(CupFile::from_str(input));
 
-    // Check that we have one inline waypoint
     assert_eq!(cup.tasks[0].points.len(), 1);
     let (point_index, waypoint) = &cup.tasks[0].points[0];
     assert_eq!(*point_index, 1);
@@ -454,23 +455,21 @@ Point=2,"TP2",T2,XX,5148.500N,00406.500W,650m,1
 
     let (cup, _) = assert_ok!(CupFile::from_str(input));
 
-    // Check waypoint names (references)
+    // `Start` and `Finish` come from the waypoint section. `TP1` and `TP2` are
+    // inline waypoints.
     assert_eq!(cup.tasks[0].waypoint_names.len(), 4);
     assert_eq!(cup.tasks[0].waypoint_names[0], "Start");
     assert_eq!(cup.tasks[0].waypoint_names[1], "TP1");
     assert_eq!(cup.tasks[0].waypoint_names[2], "TP2");
     assert_eq!(cup.tasks[0].waypoint_names[3], "Finish");
 
-    // Check inline waypoints
     assert_eq!(cup.tasks[0].points.len(), 2);
 
-    // Check first inline waypoint (Point=1)
     let (idx1, waypoint1) = &cup.tasks[0].points[0];
     assert_eq!(*idx1, 1);
     assert_eq!(waypoint1.name, "TP1");
     assert_eq!(waypoint1.code, "T1");
 
-    // Check second inline waypoint (Point=3)
     let (idx2, waypoint2) = &cup.tasks[0].points[1];
     assert_eq!(*idx2, 2);
     assert_eq!(waypoint2.name, "TP2");
@@ -491,14 +490,12 @@ Point=1,"TP1",T1,XX,5148.000N,00406.000W,600m,1
     let output = assert_ok!(cup.to_string());
     let (cup2, _) = assert_ok!(CupFile::from_str(&output));
 
-    // Check that the roundtrip preserved the inline waypoint
     assert_eq!(cup.tasks[0].points.len(), cup2.tasks[0].points.len());
     assert_eq!(
         cup.tasks[0].waypoint_names.len(),
         cup2.tasks[0].waypoint_names.len()
     );
 
-    // Check that the inline waypoint was preserved
     let (idx1, wp1) = &cup.tasks[0].points[0];
     let (idx2, wp2) = &cup2.tasks[0].points[0];
 

@@ -1,3 +1,21 @@
+//! Reads one CUP file and prints its warnings, waypoints and tasks.
+//!
+//! For each waypoint the program prints its name, coordinates in decimal
+//! degrees, elevation and waypoint style. It also prints the code, country,
+//! runway direction, runway length, runway width, frequency and description
+//! when they are set. For each task it prints the description, the waypoint
+//! names, the number of inline waypoints, some of the task options, the number
+//! of observation zones and the multiple starts.
+//!
+//! The program exits with status 1 when it gets the wrong number of arguments
+//! or when reading the file fails.
+//!
+//! Run it with the path to a CUP file:
+//!
+//! ```sh
+//! cargo run --example parse_and_display -- tests/fixtures/709-km-Dreieck-DMSt-Aachen-Stolberg-TV.cup
+//! ```
+
 use seeyou_cup::{CupFile, Elevation, RunwayDimension};
 use std::env;
 use std::process;
@@ -110,6 +128,7 @@ fn main() {
     }
 }
 
+/// Formats an elevation with one decimal place and its unit suffix.
 fn format_elevation(elev: &Elevation) -> String {
     match elev {
         Elevation::Meters(m) => format!("{:.1}m", m),
@@ -117,6 +136,9 @@ fn format_elevation(elev: &Elevation) -> String {
     }
 }
 
+/// Formats a runway dimension with a short unit label.
+///
+/// Meters have no decimal places. Nautical miles and statute miles have two.
 fn format_runway_dimension(dim: &RunwayDimension) -> String {
     match dim {
         RunwayDimension::Meters(m) => format!("{:.0}m", m),

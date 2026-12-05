@@ -1,9 +1,23 @@
+//! Parses the task section into [`Task`]s.
+//!
+//! See [`Task`] for the structure of the task section.
+
 use crate::error::ParseIssue;
 use crate::parser::column_map::ColumnMap;
 use crate::parser::waypoint;
 use crate::{Error, ObsZoneStyle, ObservationZone, Task, TaskOptions, Warning, Waypoint};
 use csv::StringRecord;
 
+/// Parses the records after the task separator line into tasks.
+///
+/// Each record that does not start with `Options`, `ObsZone=`, `Point=` or
+/// `STARTS=` is a task line and starts a new task. See [`Task`] for how the
+/// other records attach to it.
+///
+/// Returns [`Error::Parse`] for the problems that [`parse_task_line()`],
+/// [`parse_options_line()`], [`parse_obszone_line()`] and
+/// [`parse_inline_waypoint_line_with_index()`] reject. The `csv` reader does
+/// not fail on decoded text in memory, so [`Error::Csv`] does not occur.
 pub fn parse_tasks(
     csv_iter: &mut csv::StringRecordsIter<&[u8]>,
     column_map: &ColumnMap,
@@ -15,6 +29,10 @@ pub fn parse_tasks(
     'outer: while let Some(result) = csv_iter.next() {
         let record = result?;
 
+        // `as_slice()` joins the fields without separators, so the check sees
+        // the start of the first non-empty field, which for these records is
+        // the keyword field. `Options` has no `=` because real files contain
+        // a bare `Options` record without settings.
         let line = record.as_byte_record().as_slice();
         if line.starts_with(b"Options")
             || line.starts_with(b"ObsZone=")
@@ -26,7 +44,8 @@ pub fn parse_tasks(
 
         let mut task = parse_task_line(&record)?;
 
-        // Look ahead for Options, ObsZone, Point, and STARTS lines
+        // Peeking leaves the next task line in the iterator for the outer
+        // loop, which starts a new task with it.
         while let Some(result) = csv_iter.peek() {
             let Ok(record) = result else {
                 break 'outer;
@@ -43,7 +62,6 @@ pub fn parse_tasks(
             } else if next_line.starts_with(b"Point=") {
                 let (point_index, inline_waypoint) =
                     parse_inline_waypoint_line_with_index(record, column_map, warnings)?;
-                // Add the inline waypoint to the points field
                 task.points.push((point_index as u32, inline_waypoint));
                 csv_iter.next();
             } else if next_line.starts_with(b"STARTS=") {
@@ -60,6 +78,12 @@ pub fn parse_tasks(
     Ok(tasks)
 }
 
+/// Parses a task line into a [`Task`] without the records that follow it.
+///
+/// The first field is the description, `None` when empty. Every following
+/// field is a waypoint name, kept as written, including empty names. The task
+/// options, observation zones, inline waypoints and multiple starts stay
+/// empty. Returns an error for a record without fields.
 fn parse_task_line(record: &StringRecord) -> Result<Task, Error> {
     if record.is_empty() {
         return Err(ParseIssue::new("Empty task line").into());
@@ -83,8 +107,22 @@ fn parse_task_line(record: &StringRecord) -> Result<Task, Error> {
     })
 }
 
+/// Parses an `Options` record into [`TaskOptions`].
+///
+/// Example record:
+/// `Options,NoStart=12:34:56,TaskTime=01:45:12,WpDis=False,NearDis=0.7km,NearAlt=300.0m`
+///
+/// Returns an error when `NearDis` is not a valid [`Distance`](crate::Distance)
+/// or `NearAlt` is not a valid [`Elevation`](crate::Elevation).
+///
+/// The parser ignores these problems without an error or a warning:
+///
+/// - Fields without `=` and unknown keys.
+/// - Invalid `MaxPts`, `BeforePts`, `AfterPts` and `Bonus` values, which
+///   become `None`.
+///
+/// See [`TaskOptions`] for how each key is read.
 fn parse_options_line(record: &StringRecord) -> Result<TaskOptions, Error> {
-    // Options,NoStart=12:34:56,TaskTime=01:45:12,WpDis=False,NearDis=0.7km,NearAlt=300.0m
     let mut options = TaskOptions {
         no_start: None,
         task_time: None,
@@ -121,8 +159,24 @@ fn parse_options_line(record: &StringRecord) -> Result<TaskOptions, Error> {
     Ok(options)
 }
 
+/// Parses an `ObsZone=N` record into an [`ObservationZone`].
+///
+/// Example record: `ObsZone=0,Style=2,R1=400m,A1=180,Line=1`
+///
+/// Returns an error when:
+///
+/// - The `ObsZone` index is missing or not a whole number of 0 or more.
+/// - The `Style` is missing or not a known
+///   [observation zone direction](ObsZoneStyle).
+/// - `R1` or `R2` is not a valid [`Distance`](crate::Distance).
+///
+/// The parser ignores these problems without an error or a warning:
+///
+/// - Fields without `=` and unknown keys.
+/// - Invalid `A1`, `A2` and `A12` values, which become `None`.
+///
+/// See [`ObservationZone`] for how each key is read.
 fn parse_obszone_line(record: &StringRecord) -> Result<ObservationZone, Error> {
-    // ObsZone=0,Style=2,R1=400m,A1=180,Line=1
     let mut index = None;
     let mut style = None;
     let mut r1 = None;
@@ -167,8 +221,14 @@ fn parse_obszone_line(record: &StringRecord) -> Result<ObservationZone, Error> {
     })
 }
 
+/// Parses a `STARTS=` record into the list of
+/// [multiple starts](Task::multiple_starts).
+///
+/// Example record: `STARTS=Celovec,Hodos,Ratitovec,Jamnik`
+///
+/// Never returns an error. See [`Task::multiple_starts`] for how the names
+/// are read.
 fn parse_starts_line(record: &StringRecord) -> Result<Vec<String>, Error> {
-    // STARTS=Celovec,Hodos,Ratitovec,Jamnik
     Ok(record
         .iter()
         .enumerate()
@@ -185,23 +245,30 @@ fn parse_starts_line(record: &StringRecord) -> Result<Vec<String>, Error> {
         .collect())
 }
 
+/// Parses a `Point=N` record into its index and an
+/// [inline waypoint](Task::points).
+///
+/// Example record: `Point=1,"Point_3",PNT_3,,4627.136N,01412.856E,0.0m,1,,,,,,,`
+///
+/// Returns an error when the `N` in `Point=N` is missing or not a whole
+/// number of 0 or more, or when [`waypoint::parse_waypoint()`] rejects the
+/// waypoint fields. Pushes the same [`Warning`]s as
+/// [`waypoint::parse_waypoint()`].
 fn parse_inline_waypoint_line_with_index(
     record: &StringRecord,
     column_map: &ColumnMap,
     warnings: &mut Vec<Warning>,
 ) -> Result<(usize, Waypoint), Error> {
-    // Format: Point=1,"Point_3",PNT_3,,4627.136N,01412.856E,0.0m,1,,,,,,,
-
-    // Extract the point index
     let point_idx_str = record[0].trim_start_matches("Point=");
     let point_index = point_idx_str
         .parse::<usize>()
         .map_err(|_| ParseIssue::new(format!("Invalid point index: '{point_idx_str}'")))?;
 
-    // Skip the Point=N field and create a proper waypoint record
+    // After the `Point=N` field the fields follow the header line's column
+    // order. Dropping that field lines them up with the positions in
+    // `column_map`, so the waypoint parser can read them unchanged.
     let waypoint_record = StringRecord::from(record.iter().skip(1).collect::<Vec<_>>());
 
-    // Parse as a normal waypoint using the same headers as the waypoint section
     let waypoint = waypoint::parse_waypoint(column_map, &waypoint_record, warnings)
         .map_err(|error| ParseIssue::new(error).with_record(&waypoint_record))?;
 

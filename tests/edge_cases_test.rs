@@ -1,3 +1,5 @@
+//! Tests for unusual and malformed input.
+
 use claims::{assert_err, assert_ok, assert_some};
 use seeyou_cup::CupFile;
 
@@ -52,6 +54,8 @@ fn test_missing_required_field_style() {
     insta::assert_snapshot!(err, @"Parse error on line 1: Missing required column: style");
 }
 
+// The unclosed quote runs to the end of the input, so the whole record
+// becomes one `name` field and the `lat` field is empty.
 #[test]
 fn test_malformed_csv_unclosed_quotes() {
     let input = r#"name,code,country,lat,lon,elev,style
@@ -89,7 +93,6 @@ fn test_leading_trailing_whitespace_in_field_values() {
 "  Test  ","  T  ","  XX  ",5147.809N,00405.003W,500m,1
 "#;
     let (cup, _) = assert_ok!(CupFile::from_str(input));
-    // CSV parser should preserve whitespace within quoted fields
     assert_eq!(cup.waypoints[0].name, "  Test  ");
     assert_eq!(cup.waypoints[0].code, "  T  ");
     assert_eq!(cup.waypoints[0].country, "  XX  ");
@@ -97,10 +100,10 @@ fn test_leading_trailing_whitespace_in_field_values() {
 
 #[test]
 fn test_tab_characters_in_csv() {
-    // Using tabs as separators (should still work with CSV parser)
     let input = "name\tcode\tcountry\tlat\tlon\telev\tstyle\n\"Test\"\t\"T\"\t\"XX\"\t5147.809N\t00405.003W\t500m\t1\n";
     let err = assert_err!(CupFile::from_str(input));
-    // CSV parser expects commas by default, so this should fail
+    // Without commas the whole header line is one column key, so every required
+    // column key is missing.
     assert!(format!("{}", err).contains("Parse error") || format!("{}", err).contains("Missing"));
 }
 
@@ -123,9 +126,9 @@ fn test_file_with_only_task_section_should_fail() {
     let input = r#"-----Related Tasks-----
 "Task 1","Waypoint1","Waypoint2"
 "#;
-    // This should fail because waypoints are referenced but not defined
     let err = assert_err!(CupFile::from_str(input));
-    // The exact error depends on how the parser handles missing waypoint section
+    // The first line is always read as the header line, and the task separator
+    // line holds none of the required column keys.
     assert!(format!("{}", err).contains("Parse error") || format!("{}", err).contains("Missing"));
 }
 
@@ -141,9 +144,10 @@ Point=1,"Inline TP","T1","XX",5148.000N,00406.000W,600m,1
     assert_eq!(cup.waypoints.len(), 1);
     assert_eq!(cup.tasks.len(), 1);
 
-    // Check that inline waypoint is in the points field
     assert_eq!(cup.tasks[0].points.len(), 1);
-    assert_eq!(cup.tasks[0].points[0].0, 1); // Point index
+    // The parser stores the index from `Point=1` as written and does not
+    // match it against the task line names.
+    assert_eq!(cup.tasks[0].points[0].0, 1);
     assert_eq!(cup.tasks[0].points[0].1.name, "Inline TP");
 }
 
@@ -160,7 +164,6 @@ Point=1,"Inline TP","T1","XX",5148.000N,00406.000W,600m,1
     assert_eq!(cup.waypoints.len(), 2);
     assert_eq!(cup.tasks.len(), 1);
 
-    // Task references both defined waypoints and has an inline waypoint
     assert_eq!(cup.tasks[0].waypoint_names, vec!["Start", "Finish"]);
     assert_eq!(cup.tasks[0].points.len(), 1);
     assert_eq!(cup.tasks[0].points[0].1.name, "Inline TP");
@@ -181,22 +184,16 @@ STARTS="Start","Start2"
 "#;
     let (cup, _) = assert_ok!(CupFile::from_str(input));
 
-    // Write back to string
     let output = assert_ok!(cup.to_string());
 
-    // Parse the output again
     let (cup2, _) = assert_ok!(CupFile::from_str(&output));
 
-    // Verify task preservation
     assert_eq!(cup2.tasks.len(), 1);
     let task = &cup2.tasks[0];
 
-    // Check that task options are preserved (basic check)
     assert_some!(&task.options);
 
-    // Check that observation zones are preserved
     assert_eq!(task.observation_zones.len(), 2);
 
-    // Check that multiple starts are preserved
     assert!(!task.multiple_starts.is_empty());
 }

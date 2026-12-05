@@ -1,3 +1,5 @@
+//! Tests for writing CUP files, checked by snapshots and by reading them back.
+
 use claims::{assert_ok, assert_some_eq};
 use insta::assert_snapshot;
 use seeyou_cup::{
@@ -306,7 +308,6 @@ fn test_task_with_all_features() {
 fn test_multiple_tasks() {
     let mut cup_file = CupFile::default();
 
-    // Add waypoints used by tasks
     cup_file.waypoints.push(Waypoint {
         name: "Start A".to_string(),
         code: "SA".to_string(),
@@ -358,7 +359,6 @@ fn test_multiple_tasks() {
         pictures: vec![],
     });
 
-    // First task - simple triangle
     cup_file.tasks.push(Task {
         description: Some("Triangle Task".to_string()),
         waypoint_names: vec![
@@ -393,7 +393,6 @@ fn test_multiple_tasks() {
         multiple_starts: vec![],
     });
 
-    // Second task - out and return with options
     cup_file.tasks.push(Task {
         description: Some("Out and Return".to_string()),
         waypoint_names: vec![
@@ -419,7 +418,6 @@ fn test_multiple_tasks() {
         multiple_starts: vec!["Start A".to_string(), "Turn Point".to_string()],
     });
 
-    // Third task - minimal task with inline waypoint
     let inline_waypoint = Waypoint {
         name: "Inline Goal".to_string(),
         code: "IG".to_string(),
@@ -438,7 +436,7 @@ fn test_multiple_tasks() {
     };
 
     cup_file.tasks.push(Task {
-        description: None, // Test task without description
+        description: None,
         waypoint_names: vec!["Start A".to_string()],
         options: None,
         observation_zones: vec![ObservationZone {
@@ -458,25 +456,21 @@ fn test_multiple_tasks() {
     let output = assert_ok!(cup_file.to_string());
     assert_snapshot!(output);
 
-    // Verify round-trip works with multiple tasks
     let (parsed, warnings) = assert_ok!(CupFile::from_str(&output));
     assert_eq!(parsed.waypoints.len(), 3);
     assert_eq!(parsed.tasks.len(), 3);
     assert_eq!(warnings.len(), 0);
 
-    // Verify first task
     let task1 = &parsed.tasks[0];
     assert_some_eq!(&task1.description, "Triangle Task");
     assert_eq!(task1.waypoint_names.len(), 3);
     assert!(task1.options.is_some());
     assert_eq!(task1.observation_zones.len(), 1);
 
-    // Verify second task
     let task2 = &parsed.tasks[1];
     assert_some_eq!(&task2.description, "Out and Return");
     assert_eq!(task2.multiple_starts.len(), 2);
 
-    // Verify third task
     let task3 = &parsed.tasks[2];
     assert!(task3.description.is_none());
     assert_eq!(task3.points.len(), 1);
@@ -506,7 +500,6 @@ fn test_encoding_windows1252_roundtrip() {
     let mut buffer = Vec::new();
     assert_ok!(cup_file.to_writer_with_encoding(&mut buffer, Encoding::Windows1252));
 
-    // Parse it back to verify it worked
     let cursor = Cursor::new(buffer);
     let (parsed, warnings) = assert_ok!(CupFile::from_reader_with_encoding(
         cursor,
@@ -522,7 +515,6 @@ fn test_encoding_windows1252_roundtrip() {
 fn test_comprehensive_roundtrip() {
     let mut cup_file = CupFile::default();
 
-    // Add complex waypoint with all fields
     cup_file.waypoints.push(Waypoint {
         name: "Complex Airport, \"Test\"".to_string(),
         code: "CMPLX".to_string(),
@@ -543,7 +535,6 @@ fn test_comprehensive_roundtrip() {
     let output = assert_ok!(cup_file.to_string());
     assert_snapshot!(output);
 
-    // Verify round-trip works
     let (parsed, warnings) = assert_ok!(CupFile::from_str(&output));
     assert_eq!(parsed.waypoints.len(), 1);
     assert_eq!(warnings.len(), 0);
@@ -551,6 +542,8 @@ fn test_comprehensive_roundtrip() {
     let wp = &parsed.waypoints[0];
     assert_eq!(wp.name, "Complex Airport, \"Test\"");
     assert_eq!(wp.code, "CMPLX");
+    // The writer rounds coordinates to 3 decimal places of minutes, so the
+    // values read back differ slightly from the original decimal degrees.
     assert!((wp.latitude - 40.123456).abs() < 0.001);
     assert!((wp.longitude - (-74.987654)).abs() < 0.001);
 }

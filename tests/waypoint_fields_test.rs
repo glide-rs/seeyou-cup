@@ -1,3 +1,5 @@
+//! Tests for reading each field of a waypoint record.
+
 use claims::{assert_matches, assert_ok};
 use insta::assert_debug_snapshot;
 use seeyou_cup::{CupFile, Elevation, RunwayDimension, WaypointStyle};
@@ -290,6 +292,9 @@ fn test_longitude_180_degrees_west() {
     assert_eq!(cup.waypoints[0].longitude, -180.0);
 }
 
+// Covers three-digit degree values at and above the `u8` limit of 255.
+// They must reach the range check and produce a warning instead of
+// overflowing.
 #[test]
 fn test_longitude_degree_overflow() {
     for longitude in ["25500.000E", "25600.000E", "99900.000W"] {
@@ -353,6 +358,8 @@ fn test_invalid_elevation_unit() {
     insta::assert_compact_debug_snapshot!(warnings, @r#"[Warning(ParseIssue { message: "Skipped waypoint: Invalid elevation: '500km'", line: Some(2) })]"#);
 }
 
+// `°` takes two bytes in UTF-8. The unit suffix lookup must slice the field
+// at a character boundary and produce a warning instead of a panic.
 #[test]
 fn test_unicode_dimension_warnings() {
     let input = "name,code,country,lat,lon,elev,style,rwlen,rwwidth\n\

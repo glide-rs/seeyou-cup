@@ -1,3 +1,5 @@
+//! End-to-end tests with strings and the fixtures in `tests/fixtures`.
+
 use claims::{assert_ok, assert_some_eq};
 use insta::assert_debug_snapshot;
 use seeyou_cup::CupFile;
@@ -37,6 +39,7 @@ fn test_roundtrip() {
     assert_eq!(cup.waypoints[0].code, cup2.waypoints[0].code);
 }
 
+// The fixture's header line has no `rwwidth`, `userdata` or `pics` column.
 #[test]
 fn test_fixture_schwarzwald() {
     let path = Path::new("tests/fixtures/2018_schwarzwald_landefelder.cup");
@@ -51,6 +54,7 @@ fn test_fixture_schwarzwald() {
     assert_eq!(cup.waypoints[0].country, "de");
 }
 
+// The fixture ends with a task separator line that has no task lines after it.
 #[test]
 fn test_fixture_ec25() {
     let path = Path::new("tests/fixtures/EC25.cup");
@@ -64,6 +68,8 @@ fn test_fixture_ec25() {
     assert_eq!(cup.waypoints[0].code, "001ACKRE");
 }
 
+// The fixture uses CRLF line endings, has empty takeoff and landing names on
+// its task line, and has a bare `Options` record without any settings.
 #[test]
 fn test_fixture_with_task() {
     let path = Path::new("tests/fixtures/709-km-Dreieck-DMSt-Aachen-Stolberg-TV.cup");

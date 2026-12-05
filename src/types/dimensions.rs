@@ -1,6 +1,16 @@
+//! Lengths with a unit: [`Elevation`], [`RunwayDimension`] and [`Distance`].
+
 use crate::FromStr;
 use std::fmt::{Display, Formatter};
 
+/// Defines a length type with one variant per unit, plus its [`Display`] and
+/// [`FromStr`] implementations.
+///
+/// The arguments are the type's attributes and docs, its name, the name used
+/// in parse error messages, and the `Variant = "suffix"` pairs. The type must
+/// have a `Meters` variant, because a value without a unit suffix is in
+/// meters. Parsing tries the suffixes in the listed order, so a suffix that
+/// ends another suffix (`m` ends `km` and `nm`) must come after it.
 macro_rules! dimension_enum {
     (
         $(#[$meta:meta])*
@@ -16,6 +26,8 @@ macro_rules! dimension_enum {
             $( $variant(f64) ),*
         }
 
+        /// Writes the number in its shortest form followed by the unit
+        /// suffix, such as `504m` for 504 meters.
         impl Display for $name {
             fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
                 match self {
@@ -24,6 +36,9 @@ macro_rules! dimension_enum {
             }
         }
 
+        /// Parses a number with an optional unit suffix, such as `504.0m`.
+        ///
+        /// The type docs list the accepted suffixes and the error messages.
         impl FromStr for $name {
             type Err = String;
 
@@ -54,13 +69,59 @@ macro_rules! dimension_enum {
 }
 
 dimension_enum!(
-    /// Elevation measurement with unit
+    /// A height with a unit, such as `504.0m` or `1650ft`.
+    ///
+    /// [`Waypoint::elevation`](crate::Waypoint::elevation) uses it for the
+    /// height of a waypoint above mean sea level.
+    /// [`TaskOptions::near_alt`](crate::TaskOptions::near_alt) uses it for the
+    /// `NearAlt` altitude tolerance.
+    ///
+    /// Parsing with [`str::parse()`] accepts these unit suffixes: `m` for
+    /// meters and `ft` for feet. A number without a suffix is in meters. The
+    /// suffixes are case-sensitive, and no space may come between the number
+    /// and the suffix. Spaces around the whole value are ignored. Before a
+    /// suffix, the number uses the syntax of [`f64`], so the decimal separator
+    /// is `.`. Parsing fails with one of these `String` messages:
+    ///
+    /// - `Invalid elevation unit: '<unit>'` when the value doesn't end with an
+    ///   accepted suffix but contains a letter. `<unit>` is the text from the
+    ///   first letter to the end.
+    /// - `Invalid elevation: '<value>'` when the number is not valid, with or
+    ///   without a suffix, such as an empty value or `1.2.3`. `<value>` is the
+    ///   whole value without the surrounding spaces.
+    ///
+    /// Without a suffix, any letter causes the unit error, so `1e3` fails while
+    /// `1e3m` is valid.
+    ///
+    /// The derived `==` and `<` compare the unit first and the number second.
+    /// Values in different units therefore don't compare by height, and
+    /// `Feet(10000.0)` is less than `Meters(1.0)`. To compare heights, compare
+    /// the results of [`to_meters()`](Self::to_meters).
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use seeyou_cup::Elevation;
+    ///
+    /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+    /// let elevation: Elevation = "1000ft".parse()?;
+    /// assert_eq!(elevation, Elevation::Feet(1000.0));
+    /// assert_eq!(elevation.to_meters(), 304.8);
+    ///
+    /// assert_eq!("504".parse::<Elevation>()?, Elevation::Meters(504.0));
+    /// assert!("504M".parse::<Elevation>().is_err());
+    /// # Ok(())
+    /// # }
+    /// ```
     Elevation,
     "elevation",
     [Feet = "ft", Meters = "m"]
 );
 
 impl Elevation {
+    /// Returns the value in meters.
+    ///
+    /// It converts with 0.3048 meters per foot.
     pub fn to_meters(&self) -> f64 {
         match self {
             Elevation::Meters(m) => *m,
@@ -68,6 +129,9 @@ impl Elevation {
         }
     }
 
+    /// Returns the value in feet.
+    ///
+    /// It converts with 0.3048 meters per foot.
     pub fn to_feet(&self) -> f64 {
         match self {
             Elevation::Meters(m) => m / 0.3048,
@@ -77,13 +141,55 @@ impl Elevation {
 }
 
 dimension_enum!(
-    /// Runway dimension measurement with unit
+    /// A runway length or width with a unit, such as `1130.0m`.
+    ///
+    /// [`Waypoint::runway_length`](crate::Waypoint::runway_length) and
+    /// [`Waypoint::runway_width`](crate::Waypoint::runway_width) use it.
+    ///
+    /// Parsing with [`str::parse()`] accepts these unit suffixes: `m` for
+    /// meters, `nm` for nautical miles and `ml` for statute miles. A number
+    /// without a suffix is in meters. The suffixes are case-sensitive, and no
+    /// space may come between the number and the suffix. Spaces around the
+    /// whole value are ignored. Before a suffix, the number uses the syntax of
+    /// [`f64`], so the decimal separator is `.`. Parsing fails with one of
+    /// these `String` messages:
+    ///
+    /// - `Invalid runway dimension unit: '<unit>'` when the value doesn't end
+    ///   with an accepted suffix but contains a letter. `<unit>` is the text
+    ///   from the first letter to the end.
+    /// - `Invalid runway dimension: '<value>'` when the number is not valid,
+    ///   with or without a suffix, such as an empty value or `1.2.3`. `<value>`
+    ///   is the whole value without the surrounding spaces.
+    ///
+    /// Without a suffix, any letter causes the unit error, so `1e3` fails while
+    /// `1e3m` is valid.
+    ///
+    /// The derived `==` and `<` compare the unit first and the number second.
+    /// Values in different units therefore don't compare by length. To compare
+    /// lengths, compare the results of [`to_meters()`](Self::to_meters).
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use seeyou_cup::RunwayDimension;
+    ///
+    /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+    /// let length: RunwayDimension = "0.5nm".parse()?;
+    /// assert_eq!(length, RunwayDimension::NauticalMiles(0.5));
+    /// assert_eq!(length.to_meters(), 926.0);
+    /// # Ok(())
+    /// # }
+    /// ```
     RunwayDimension,
     "runway dimension",
     [NauticalMiles = "nm", StatuteMiles = "ml", Meters = "m"]
 );
 
 impl RunwayDimension {
+    /// Returns the value in meters.
+    ///
+    /// It converts with 1852 meters per nautical mile and 1609.344 meters per
+    /// statute mile.
     pub fn to_meters(&self) -> f64 {
         match self {
             RunwayDimension::Meters(m) => *m,
@@ -94,7 +200,52 @@ impl RunwayDimension {
 }
 
 dimension_enum!(
-    /// Distance measurement with unit
+    /// A distance with a unit, such as `0.7km`.
+    ///
+    /// [`TaskOptions::near_dis`](crate::TaskOptions::near_dis) uses it for the
+    /// `NearDis` distance tolerance.
+    /// [`ObservationZone::r1`](crate::ObservationZone::r1) and
+    /// [`ObservationZone::r2`](crate::ObservationZone::r2) use it for the radii
+    /// `R1` and `R2`.
+    ///
+    /// Parsing with [`str::parse()`] accepts these unit suffixes: `m` for
+    /// meters, `km` for kilometers, `nm` for nautical miles and `ml` for
+    /// statute miles. A number without a suffix is in meters. The suffixes are
+    /// case-sensitive, and no space may come between the number and the suffix.
+    /// Spaces around the whole value are ignored. Before a suffix, the number
+    /// uses the syntax of [`f64`], so the decimal separator is `.`. Parsing
+    /// fails with one of these `String` messages:
+    ///
+    /// - `Invalid distance unit: '<unit>'` when the value doesn't end with an
+    ///   accepted suffix but contains a letter. `<unit>` is the text from the
+    ///   first letter to the end.
+    /// - `Invalid distance: '<value>'` when the number is not valid, with or
+    ///   without a suffix, such as an empty value or `1.2.3`. `<value>` is the
+    ///   whole value without the surrounding spaces.
+    ///
+    /// Without a suffix, any letter causes the unit error, so `1e3` fails while
+    /// `1e3m` is valid.
+    ///
+    /// The derived `==` and `<` compare the unit first and the number second.
+    /// Values in different units therefore don't compare by length, and
+    /// `Kilometers(1.0)` is not equal to `Meters(1000.0)`. To compare lengths,
+    /// compare the results of [`to_meters()`](Self::to_meters).
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use seeyou_cup::Distance;
+    ///
+    /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+    /// let radius: Distance = "2.5km".parse()?;
+    /// assert_eq!(radius, Distance::Kilometers(2.5));
+    ///
+    /// // Equal lengths in different units are not equal values.
+    /// assert_ne!(radius, Distance::Meters(2500.0));
+    /// assert_eq!(radius.to_meters(), Distance::Meters(2500.0).to_meters());
+    /// # Ok(())
+    /// # }
+    /// ```
     Distance,
     "distance",
     [
@@ -106,6 +257,10 @@ dimension_enum!(
 );
 
 impl Distance {
+    /// Returns the value in meters.
+    ///
+    /// It converts with 1000 meters per kilometer, 1852 meters per nautical
+    /// mile and 1609.344 meters per statute mile.
     pub fn to_meters(&self) -> f64 {
         match self {
             Distance::Meters(m) => *m,
