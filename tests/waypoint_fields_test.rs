@@ -7,7 +7,7 @@ use seeyou_cup::{CupFile, Elevation, RunwayDimension, WaypointStyle};
 #[test]
 fn test_parse_basic_waypoint() {
     let input = r#"name,code,country,lat,lon,elev,style,rwdir,rwlen,rwwidth,freq,desc,userdata,pics
-"Cross Hands","CSS",UK,5147.809N,00405.003W,525ft,1,,,,"Turn Point, A48/A476, Between Cross Hands and Gorslas, 9 NMl ESE of Camarthen."
+"Cross Hands","CSS",UK,5147.809N,00405.003W,525ft,1,,,,,"Turn Point, A48/A476, Between Cross Hands and Gorslas, 9 NMl ESE of Camarthen."
 "#;
 
     let (cup, _) = CupFile::from_str(input).unwrap();
@@ -26,8 +26,8 @@ fn test_parse_basic_waypoint() {
         runway_direction: None,
         runway_length: None,
         runway_width: None,
-        frequency: "Turn Point, A48/A476, Between Cross Hands and Gorslas, 9 NMl ESE of Camarthen.",
-        description: "",
+        frequency: "",
+        description: "Turn Point, A48/A476, Between Cross Hands and Gorslas, 9 NMl ESE of Camarthen.",
         userdata: "",
         pictures: [],
     }
@@ -73,7 +73,7 @@ fn test_parse_airport() {
 #[test]
 fn test_parse_outlanding() {
     let input = r#"name,code,country,lat,lon,elev,style,rwdir,rwlen,rwwidth,freq,desc,userdata,pics
-"Aiton","O23L",FR,4533.517N,00614.050E,299.9m,3,110,300.0m,,"Page 222: O23L Large flat area. High crops. Sudden wind changes. Power lines N/S. S of road marked fields"
+"Aiton","O23L",FR,4533.517N,00614.050E,299.9m,3,110,300.0m,,,"Page 222: O23L Large flat area. High crops. Sudden wind changes. Power lines N/S. S of road marked fields"
 "#;
 
     let (cup, _) = CupFile::from_str(input).unwrap();
@@ -98,8 +98,8 @@ fn test_parse_outlanding() {
             ),
         ),
         runway_width: None,
-        frequency: "Page 222: O23L Large flat area. High crops. Sudden wind changes. Power lines N/S. S of road marked fields",
-        description: "",
+        frequency: "",
+        description: "Page 222: O23L Large flat area. High crops. Sudden wind changes. Power lines N/S. S of road marked fields",
         userdata: "",
         pictures: [],
     }

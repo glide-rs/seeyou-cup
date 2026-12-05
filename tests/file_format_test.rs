@@ -6,7 +6,7 @@ use seeyou_cup::{CupFile, WaypointStyle};
 #[test]
 fn test_arbitrary_column_order() {
     let input = r#"lat,lon,elev,name,code,country,style,rwdir,rwlen,rwwidth,freq,desc
-5147.809N,00405.003W,525ft,"Cross Hands","CSS",UK,1,,,,"Turn Point"
+5147.809N,00405.003W,525ft,"Cross Hands","CSS",UK,1,,,,,"Turn Point"
 "#;
 
     let (cup, _) = assert_ok!(CupFile::from_str(input));
@@ -15,6 +15,7 @@ fn test_arbitrary_column_order() {
     assert_eq!(cup.waypoints[0].code, "CSS");
     assert_eq!(cup.waypoints[0].country, "UK");
     assert_eq!(cup.waypoints[0].style, WaypointStyle::Waypoint);
+    assert_eq!(cup.waypoints[0].description, "Turn Point");
 }
 
 #[test]
