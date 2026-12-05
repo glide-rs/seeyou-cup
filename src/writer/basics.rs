@@ -32,3 +32,43 @@ pub fn format_longitude(lon: f64) -> String {
     let minutes = (abs_lon - degrees as f64) * 60.0;
     format!("{:03}{:06.3}{}", degrees, minutes, hemisphere)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_latitude() {
+        let cases = [
+            (51.1305, "5107.830N"),
+            (-51.1305, "5107.830S"),
+            (0.0, "0000.000N"),
+            (90.0, "9000.000N"),
+            (-90.0, "9000.000S"),
+            (48.0 + 59.99949 / 60.0, "4859.999N"),
+            (48.0 + 59.99999 / 60.0, "4860.000N"),
+            (-(48.0 + 59.99999 / 60.0), "4860.000S"),
+        ];
+
+        for (input, expected) in cases {
+            assert_eq!(format_latitude(input), expected, "input: {input}");
+        }
+    }
+
+    #[test]
+    fn test_longitude() {
+        let cases = [
+            (-0.5, "00030.000W"),
+            (7.25, "00715.000E"),
+            (180.0, "18000.000E"),
+            (-180.0, "18000.000W"),
+            (12.0 + 59.99949 / 60.0, "01259.999E"),
+            (12.0 + 59.99999 / 60.0, "01260.000E"),
+            (-(179.0 + 59.99999 / 60.0), "17960.000W"),
+        ];
+
+        for (input, expected) in cases {
+            assert_eq!(format_longitude(input), expected, "input: {input}");
+        }
+    }
+}
