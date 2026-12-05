@@ -1,3 +1,20 @@
+//! Reads every CUP file in a folder and reports which ones fail to parse.
+//!
+//! The program checks only the files directly in the folder whose extension is
+//! a lowercase `cup`, in sorted path order. For each file it prints the number
+//! of waypoints and tasks, or the error. A file that parses with warnings
+//! counts as successful, and the program prints each of its warnings. Folder
+//! entries that can't be read are reported on standard error and skipped.
+//!
+//! The program exits with status 1 when it gets the wrong number of arguments,
+//! when the folder can't be read, or when at least one file fails to parse.
+//!
+//! Run it with the path to a folder:
+//!
+//! ```sh
+//! cargo run --example validate_folder -- tests/fixtures
+//! ```
+
 use seeyou_cup::CupFile;
 use std::env;
 use std::fs;
