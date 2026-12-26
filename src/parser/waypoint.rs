@@ -52,19 +52,20 @@ pub fn parse_waypoints(
 /// A field that the record is too short to contain counts as empty.
 ///
 /// Returns an error message, and pushes no warning, when the name is empty or
-/// the latitude, longitude or elevation is empty or invalid. The caller
-/// decides whether that skips the waypoint or stops parsing.
+/// the latitude or longitude is empty or invalid. The caller decides whether
+/// that skips the waypoint or stops parsing.
 ///
 /// Pushes a [`Warning`] that starts with `Ignored field:` and keeps the
 /// waypoint for these problems:
 ///
 /// - An unknown [waypoint style](WaypointStyle) becomes
 ///   [`WaypointStyle::Unknown`], as the CUP specification requires.
-/// - An invalid runway direction, runway length or runway width becomes
-///   `None`.
+/// - An invalid elevation, runway direction, runway length or runway width
+///   becomes `None`.
 ///
-/// Empty runway fields become `None` without a warning. The code, country,
-/// frequency, description and user data are copied without checks.
+/// Empty runway fields and an elevation that is empty or contains only
+/// whitespace become `None` without a warning. The code, country, frequency,
+/// description and user data are copied without checks.
 pub fn parse_waypoint(
     column_map: &ColumnMap,
     record: &StringRecord,
@@ -89,8 +90,15 @@ pub fn parse_waypoint(
     let lon_str = record.get(column_map.lon).unwrap_or_default();
     let longitude = parse_longitude(lon_str)?;
 
-    let elev_str = record.get(column_map.elev).unwrap_or_default();
-    let elevation = elev_str.parse()?;
+    let elevation = record.get(column_map.elev);
+    let elevation = elevation.filter(|s| !s.trim().is_empty());
+    let elevation = elevation.map(|s| s.parse()).transpose();
+    let elevation = elevation
+        .inspect_err(|error| {
+            let message = format!("Ignored field: {error}");
+            warnings.push(ParseIssue::new(message).with_record(record).into())
+        })
+        .unwrap_or_default();
 
     let style_str = record.get(column_map.style).unwrap_or_default();
     let style = match parse_waypoint_style(style_str) {

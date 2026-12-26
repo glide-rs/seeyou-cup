@@ -73,9 +73,10 @@ fn test_truncated_file_incomplete_row() {
 "Test",T,XX,5147.809N,00405.003W
 "#;
     let (cup, warnings) = assert_ok!(CupFile::from_str(input));
-    assert_eq!(cup.waypoints.len(), 0);
+    assert_eq!(cup.waypoints.len(), 1);
+    assert_eq!(cup.waypoints[0].elevation, None);
     assert_eq!(warnings.len(), 1);
-    insta::assert_compact_debug_snapshot!(warnings, @r#"[Warning(ParseIssue { message: "Skipped waypoint: Invalid elevation: ''", line: Some(2) })]"#);
+    insta::assert_compact_debug_snapshot!(warnings, @r#"[Warning(ParseIssue { message: "Ignored field: Unknown waypoint style: ''", line: Some(2) })]"#);
 }
 
 #[test]

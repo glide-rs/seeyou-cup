@@ -1,7 +1,7 @@
 //! Reads one CUP file and prints its warnings, waypoints and tasks.
 //!
 //! For each waypoint the program prints its name, coordinates in decimal
-//! degrees, elevation and waypoint style. It also prints the code, country,
+//! degrees and waypoint style. It also prints the code, country, elevation,
 //! runway direction, runway length, runway width, frequency and description
 //! when they are set. For each task it prints the description, the waypoint
 //! names, the number of inline waypoints, some of the task options, the number
@@ -59,7 +59,9 @@ fn main() {
             println!("   Country: {}", wp.country);
         }
         println!("   Position: {:.6}°, {:.6}°", wp.latitude, wp.longitude);
-        println!("   Elevation: {}", format_elevation(&wp.elevation));
+        if let Some(ref elevation) = wp.elevation {
+            println!("   Elevation: {}", format_elevation(elevation));
+        }
         println!("   Style: {:?}", wp.style);
 
         if let Some(dir) = wp.runway_direction {

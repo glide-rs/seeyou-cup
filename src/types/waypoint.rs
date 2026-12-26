@@ -65,9 +65,12 @@ pub struct Waypoint {
     pub longitude: f64,
     /// Elevation of the waypoint above mean sea level, from the `elev` column.
     ///
-    /// See [`Elevation`] for the accepted unit suffixes. An empty or invalid
-    /// field skips a waypoint of the waypoint section with a warning.
-    pub elevation: Elevation,
+    /// See [`Elevation`] for the accepted unit suffixes. It is `None` when the
+    /// field is empty or contains only whitespace. An invalid value becomes
+    /// `None` with a warning. The parser never replaces a missing elevation
+    /// with 0 m, because a wrong height is dangerous in arrival height
+    /// calculations.
+    pub elevation: Option<Elevation>,
     /// What kind of place the waypoint is, from the `style` column.
     ///
     /// A value that is not one of the [`WaypointStyle`] digits becomes

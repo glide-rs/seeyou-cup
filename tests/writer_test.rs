@@ -24,7 +24,7 @@ fn test_write_basic_waypoint() {
         country: "US".to_string(),
         latitude: 40.0,
         longitude: -74.0,
-        elevation: Elevation::Meters(100.0),
+        elevation: Some(Elevation::Meters(100.0)),
         style: WaypointStyle::SolidAirfield,
         runway_direction: Some(90),
         runway_length: Some(RunwayDimension::Meters(1500.0)),
@@ -49,7 +49,7 @@ fn test_write_csv_escaping() {
         country: "XX".to_string(),
         latitude: 0.0,
         longitude: 0.0,
-        elevation: Elevation::Meters(0.0),
+        elevation: Some(Elevation::Meters(0.0)),
         style: WaypointStyle::Unknown,
         runway_direction: None,
         runway_length: None,
@@ -74,7 +74,7 @@ fn test_write_multiline_fields() {
         country: "XX".to_string(),
         latitude: 0.0,
         longitude: 0.0,
-        elevation: Elevation::Meters(0.0),
+        elevation: Some(Elevation::Meters(0.0)),
         style: WaypointStyle::Unknown,
         runway_direction: None,
         runway_length: None,
@@ -110,7 +110,7 @@ fn test_coordinate_boundary_values() {
             country: "XX".to_string(),
             latitude: lat,
             longitude: lon,
-            elevation: Elevation::Meters(0.0),
+            elevation: Some(Elevation::Meters(0.0)),
             style: WaypointStyle::Unknown,
             runway_direction: None,
             runway_length: None,
@@ -161,7 +161,7 @@ fn test_all_waypoint_styles() {
             country: "XX".to_string(),
             latitude: 45.0,
             longitude: 10.0,
-            elevation: Elevation::Meters(500.0),
+            elevation: Some(Elevation::Meters(500.0)),
             style,
             runway_direction: None,
             runway_length: None,
@@ -187,7 +187,7 @@ fn test_task_basic() {
         country: "XX".to_string(),
         latitude: 45.0,
         longitude: 10.0,
-        elevation: Elevation::Meters(500.0),
+        elevation: Some(Elevation::Meters(500.0)),
         style: WaypointStyle::GrassAirfield,
         runway_direction: None,
         runway_length: None,
@@ -204,7 +204,7 @@ fn test_task_basic() {
         country: "XX".to_string(),
         latitude: 46.0,
         longitude: 11.0,
-        elevation: Elevation::Meters(600.0),
+        elevation: Some(Elevation::Meters(600.0)),
         style: WaypointStyle::SolidAirfield,
         runway_direction: None,
         runway_length: None,
@@ -243,7 +243,7 @@ fn test_task_with_all_features() {
         country: "XX".to_string(),
         latitude: 45.0,
         longitude: 10.0,
-        elevation: Elevation::Meters(500.0),
+        elevation: Some(Elevation::Meters(500.0)),
         style: WaypointStyle::Unknown,
         runway_direction: None,
         runway_length: None,
@@ -260,7 +260,7 @@ fn test_task_with_all_features() {
         country: "XX".to_string(),
         latitude: 46.0,
         longitude: 11.0,
-        elevation: Elevation::Meters(600.0),
+        elevation: Some(Elevation::Meters(600.0)),
         style: WaypointStyle::Waypoint,
         runway_direction: None,
         runway_length: None,
@@ -324,7 +324,7 @@ fn test_multiple_tasks() {
         country: "XX".to_string(),
         latitude: 45.0,
         longitude: 10.0,
-        elevation: Elevation::Meters(500.0),
+        elevation: Some(Elevation::Meters(500.0)),
         style: WaypointStyle::GrassAirfield,
         runway_direction: None,
         runway_length: None,
@@ -341,7 +341,7 @@ fn test_multiple_tasks() {
         country: "XX".to_string(),
         latitude: 46.0,
         longitude: 11.0,
-        elevation: Elevation::Meters(600.0),
+        elevation: Some(Elevation::Meters(600.0)),
         style: WaypointStyle::Waypoint,
         runway_direction: None,
         runway_length: None,
@@ -358,7 +358,7 @@ fn test_multiple_tasks() {
         country: "XX".to_string(),
         latitude: 47.0,
         longitude: 12.0,
-        elevation: Elevation::Meters(700.0),
+        elevation: Some(Elevation::Meters(700.0)),
         style: WaypointStyle::SolidAirfield,
         runway_direction: None,
         runway_length: None,
@@ -438,7 +438,7 @@ fn test_multiple_tasks() {
         country: "XX".to_string(),
         latitude: 48.0,
         longitude: 13.0,
-        elevation: Elevation::Meters(800.0),
+        elevation: Some(Elevation::Meters(800.0)),
         style: WaypointStyle::Outlanding,
         runway_direction: Some(270),
         runway_length: Some(RunwayDimension::Meters(800.0)),
@@ -505,7 +505,7 @@ fn test_encoding_windows1252_roundtrip() {
         country: "CH".to_string(),
         latitude: 47.3769,
         longitude: 8.5417,
-        elevation: Elevation::Meters(408.0),
+        elevation: Some(Elevation::Meters(408.0)),
         style: WaypointStyle::Unknown,
         runway_direction: None,
         runway_length: None,
@@ -540,7 +540,7 @@ fn test_comprehensive_roundtrip() {
         country: "US".to_string(),
         latitude: 40.123456,
         longitude: -74.987654,
-        elevation: Elevation::Feet(1250.5),
+        elevation: Some(Elevation::Feet(1250.5)),
         style: WaypointStyle::SolidAirfield,
         runway_direction: Some(275),
         runway_length: Some(RunwayDimension::NauticalMiles(1.2)),
@@ -565,4 +565,31 @@ fn test_comprehensive_roundtrip() {
     // values read back differ slightly from the original decimal degrees.
     assert!((wp.latitude - 40.123456).abs() < 0.001);
     assert!((wp.longitude - (-74.987654)).abs() < 0.001);
+}
+
+#[test]
+fn test_missing_elevation_roundtrip() {
+    let input = r#"name,code,country,lat,lon,elev,style
+Field,F,XX,5147.809N,00405.003W,,3
+-----Related Tasks-----
+Task,,TP1,
+Point=1,TP1,T1,XX,5148.000N,00406.000W,,1
+"#;
+
+    let (cup_file, _) = assert_ok!(CupFile::from_str(input));
+    assert_eq!(cup_file.waypoints[0].elevation, None);
+    assert_eq!(cup_file.tasks[0].points[0].1.elevation, None);
+
+    let output = assert_ok!(cup_file.to_string());
+    assert_snapshot!(output, @"
+    name,code,country,lat,lon,elev,style,rwdir,rwlen,rwwidth,freq,desc,userdata,pics
+    Field,F,XX,5147.809N,00405.003W,,3,,,,,,,
+    -----Related Tasks-----
+    Task,,TP1,
+    Point=1,TP1,T1,XX,5148.000N,00406.000W,,1,,,,,,,
+    ");
+
+    let (parsed, warnings) = assert_ok!(CupFile::from_str(&output));
+    assert_eq!(parsed, cup_file);
+    assert_eq!(warnings, []);
 }

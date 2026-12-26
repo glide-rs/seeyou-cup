@@ -198,7 +198,11 @@ fn format_inline_waypoint_line(index: usize, waypoint: &Waypoint) -> Result<Stri
             &waypoint.country,
             &basics::format_latitude(waypoint.latitude),
             &basics::format_longitude(waypoint.longitude),
-            &waypoint.elevation.to_string(),
+            &waypoint
+                .elevation
+                .as_ref()
+                .map(ToString::to_string)
+                .unwrap_or_default(),
             &(waypoint.style as u8).to_string(),
             &waypoint
                 .runway_direction

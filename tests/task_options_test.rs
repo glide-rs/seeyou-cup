@@ -1,7 +1,7 @@
 //! Tests for parsing task options, observation zones, multiple starts and
 //! inline waypoints.
 
-use claims::{assert_err, assert_matches, assert_ok, assert_some, assert_some_eq};
+use claims::{assert_matches, assert_ok, assert_some, assert_some_eq};
 use seeyou_cup::{CupFile, Distance, Elevation, ObsZoneStyle, WaypointStyle};
 
 #[test]
@@ -453,8 +453,10 @@ fn test_inline_waypoint_with_empty_elevation() {
 Point=1,"TP1",T1,XX,5148.000N,00406.000W,,1
 "#;
 
-    let err = assert_err!(CupFile::from_str(input));
-    insta::assert_snapshot!(err, @"Parse error on line 4: Invalid elevation: ''");
+    let (cup, warnings) = assert_ok!(CupFile::from_str(input));
+    assert_eq!(cup.tasks[0].points.len(), 1);
+    assert_eq!(cup.tasks[0].points[0].1.elevation, None);
+    assert_eq!(warnings, []);
 }
 
 #[test]
@@ -465,8 +467,10 @@ fn test_inline_waypoint_with_invalid_elevation() {
 Point=1,"TP1",T1,XX,5148.000N,00406.000W,-m,1
 "#;
 
-    let err = assert_err!(CupFile::from_str(input));
-    insta::assert_snapshot!(err, @"Parse error on line 4: Invalid elevation: '-m'");
+    let (cup, warnings) = assert_ok!(CupFile::from_str(input));
+    assert_eq!(cup.tasks[0].points.len(), 1);
+    assert_eq!(cup.tasks[0].points[0].1.elevation, None);
+    insta::assert_compact_debug_snapshot!(warnings, @r#"[Warning(ParseIssue { message: "Ignored field: Invalid elevation: '-m'", line: Some(4) })]"#);
 }
 
 #[test]
