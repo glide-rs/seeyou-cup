@@ -358,6 +358,27 @@ fn test_invalid_elevation_unit() {
     insta::assert_compact_debug_snapshot!(warnings, @r#"[Warning(ParseIssue { message: "Skipped waypoint: Invalid elevation: '500km'", line: Some(2) })]"#);
 }
 
+#[test]
+fn test_empty_elevation() {
+    let input = r#"name,code,country,lat,lon,elev,style
+"Empty",E,XX,5147.809N,00405.003W,,3
+"Blank",B,XX,5147.809N,00405.003W,  ,3
+"#;
+    let (cup, warnings) = assert_ok!(CupFile::from_str(input));
+    assert_eq!(cup.waypoints.len(), 0);
+    insta::assert_compact_debug_snapshot!(warnings, @r#"[Warning(ParseIssue { message: "Skipped waypoint: Invalid elevation: ''", line: Some(2) }), Warning(ParseIssue { message: "Skipped waypoint: Invalid elevation: ''", line: Some(3) })]"#);
+}
+
+#[test]
+fn test_elevation_unit_without_number() {
+    let input = r#"name,code,country,lat,lon,elev,style
+"Test",T,XX,5147.809N,00405.003W,-m,3
+"#;
+    let (cup, warnings) = assert_ok!(CupFile::from_str(input));
+    assert_eq!(cup.waypoints.len(), 0);
+    insta::assert_compact_debug_snapshot!(warnings, @r#"[Warning(ParseIssue { message: "Skipped waypoint: Invalid elevation: '-m'", line: Some(2) })]"#);
+}
+
 // `°` takes two bytes in UTF-8. The unit suffix lookup must slice the field
 // at a character boundary and produce a warning instead of a panic.
 #[test]

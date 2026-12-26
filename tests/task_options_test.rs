@@ -1,7 +1,7 @@
 //! Tests for parsing task options, observation zones, multiple starts and
 //! inline waypoints.
 
-use claims::{assert_matches, assert_ok, assert_some, assert_some_eq};
+use claims::{assert_err, assert_matches, assert_ok, assert_some, assert_some_eq};
 use seeyou_cup::{CupFile, Distance, Elevation, ObsZoneStyle, WaypointStyle};
 
 #[test]
@@ -443,6 +443,30 @@ Point=1,"Airport",AIRP,SI,4621.379N,01410.467E,504.0m,5,144,1130.0m,30m,123.500,
     assert_eq!(&waypoint.description, "Test Airport");
     assert_eq!(&waypoint.userdata, "User data");
     assert_eq!(waypoint.pictures, vec!["pic1.jpg", "pic2.jpg"]);
+}
+
+#[test]
+fn test_inline_waypoint_with_empty_elevation() {
+    let input = r#"name,code,country,lat,lon,elev,style
+-----Related Tasks-----
+"Task",,"TP1",
+Point=1,"TP1",T1,XX,5148.000N,00406.000W,,1
+"#;
+
+    let err = assert_err!(CupFile::from_str(input));
+    insta::assert_snapshot!(err, @"Parse error on line 4: Invalid elevation: ''");
+}
+
+#[test]
+fn test_inline_waypoint_with_invalid_elevation() {
+    let input = r#"name,code,country,lat,lon,elev,style
+-----Related Tasks-----
+"Task",,"TP1",
+Point=1,"TP1",T1,XX,5148.000N,00406.000W,-m,1
+"#;
+
+    let err = assert_err!(CupFile::from_str(input));
+    insta::assert_snapshot!(err, @"Parse error on line 4: Invalid elevation: '-m'");
 }
 
 #[test]
