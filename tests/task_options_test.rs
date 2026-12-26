@@ -474,6 +474,20 @@ Point=1,"TP1",T1,XX,5148.000N,00406.000W,-m,1
 }
 
 #[test]
+fn test_inline_waypoint_with_whitespace_only_runway_fields() {
+    let input = "name,code,country,lat,lon,elev,style,rwdir,rwlen,rwwidth,freq\n\
+                 -----Related Tasks-----\n\
+                 Task,,A,B,\n\
+                 Point=1,Test,T,XX,5147.809N,00405.003W,500m,1,   ,      ,  ,123.500\n";
+    let (cup, warnings) = assert_ok!(CupFile::from_str(input));
+    let (_, waypoint) = &cup.tasks[0].points[0];
+    assert_eq!(waypoint.runway_direction, None);
+    assert_eq!(waypoint.runway_length, None);
+    assert_eq!(waypoint.runway_width, None);
+    insta::assert_compact_debug_snapshot!(warnings, @r#"[Warning(ParseIssue { message: "Ignored field: Invalid runway direction: '   '", line: Some(4) }), Warning(ParseIssue { message: "Ignored field: Invalid runway dimension: ''", line: Some(4) }), Warning(ParseIssue { message: "Ignored field: Invalid runway dimension: ''", line: Some(4) })]"#);
+}
+
+#[test]
 fn test_mixed_inline_and_reference_waypoints() {
     let input = r#"name,code,country,lat,lon,elev,style
 "Start","S",XX,5147.809N,00405.003W,500m,2
