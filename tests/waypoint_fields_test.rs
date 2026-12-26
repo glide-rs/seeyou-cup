@@ -333,6 +333,18 @@ fn test_elevation_no_unit_defaults_to_meters() {
 }
 
 #[test]
+fn test_elevation_unit_in_uppercase() {
+    let input = r#"name,code,country,lat,lon,elev,style
+"Test",T,XX,5147.809N,00405.003W,300M,1
+"#;
+
+    let (cup, warnings) = assert_ok!(CupFile::from_str(input));
+    assert_eq!(cup.waypoints.len(), 1);
+    assert_eq!(cup.waypoints[0].elevation, Some(Elevation::Meters(300.0)));
+    assert_eq!(warnings, []);
+}
+
+#[test]
 fn test_elevation_decimal_separator_must_be_point() {
     let input = r#"name,code,country,lat,lon,elev,style
 "Test",T,XX,5147.809N,00405.003W,504.5m,1
