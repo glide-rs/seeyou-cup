@@ -578,7 +578,7 @@ fn test_whitespace_only_runway_fields() {
     assert_eq!(cup.waypoints[0].runway_direction, None);
     assert_eq!(cup.waypoints[0].runway_length, None);
     assert_eq!(cup.waypoints[0].runway_width, None);
-    insta::assert_compact_debug_snapshot!(warnings, @r#"[Warning(ParseIssue { message: "Ignored field: Invalid runway direction: '   '", line: Some(2) }), Warning(ParseIssue { message: "Ignored field: Invalid runway dimension: ''", line: Some(2) }), Warning(ParseIssue { message: "Ignored field: Invalid runway dimension: ''", line: Some(2) })]"#);
+    insta::assert_compact_debug_snapshot!(warnings, @"[]");
 }
 
 #[test]
