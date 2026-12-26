@@ -54,6 +54,52 @@ fn test_missing_required_field_style() {
     insta::assert_snapshot!(err, @"Parse error on line 1: Missing required column: style");
 }
 
+#[test]
+fn test_original_seeyou_column_keys() {
+    let input = r#"Title,Code,Country,Latitude,Longitude,Elevation,Style,Direction,Length,Frequency,Description
+"Test",T,XX,5147.809N,00405.003W,500m,5,090,1200m,123.500,"Some text"
+"#;
+    let (cup, warnings) = assert_ok!(CupFile::from_str(input));
+    assert!(warnings.is_empty());
+
+    let short_keys = r#"name,code,country,lat,lon,elev,style,rwdir,rwlen,freq,desc
+"Test",T,XX,5147.809N,00405.003W,500m,5,090,1200m,123.500,"Some text"
+"#;
+    let (expected, _) = assert_ok!(CupFile::from_str(short_keys));
+    assert_eq!(cup, expected);
+}
+
+#[test]
+fn test_whitespace_around_column_keys() {
+    let input = "name, code,country ,\tlat,lon,elev,style, desc \n\
+        Test,T,XX,5147.809N,00405.003W,500m,1,Some text\n";
+    let (cup, warnings) = assert_ok!(CupFile::from_str(input));
+    assert!(warnings.is_empty());
+    assert_eq!(cup.waypoints[0].code, "T");
+    assert_eq!(cup.waypoints[0].country, "XX");
+    assert_eq!(cup.waypoints[0].description, "Some text");
+}
+
+#[test]
+fn test_duplicate_column_keys() {
+    let input = r#"name,code,country,lat,lon,elev,style,name
+"First",T,XX,5147.809N,00405.003W,500m,1,"Last"
+"#;
+    let (cup, warnings) = assert_ok!(CupFile::from_str(input));
+    assert!(warnings.is_empty());
+    assert_eq!(cup.waypoints[0].name, "Last");
+}
+
+#[test]
+fn test_name_and_title_column_keys() {
+    let input = r#"name,code,country,lat,lon,elev,style,title
+"First",T,XX,5147.809N,00405.003W,500m,1,"Last"
+"#;
+    let (cup, warnings) = assert_ok!(CupFile::from_str(input));
+    assert!(warnings.is_empty());
+    assert_eq!(cup.waypoints[0].name, "Last");
+}
+
 // The unclosed quote runs to the end of the input, so the whole record
 // becomes one `name` field and the `lat` field is empty.
 #[test]

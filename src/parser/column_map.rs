@@ -11,15 +11,19 @@ use csv::StringRecord;
 /// field at the same position in every waypoint record. Columns may appear in
 /// any order.
 ///
-/// - A column key matches when it equals a known key after lowercasing, so
-///   `Name` and `NAME` both match `name`. Surrounding whitespace is not
-///   removed.
+/// - A column key matches when it equals a known key after removing
+///   surrounding whitespace and lowercasing, so `NAME` and ` name` both match
+///   `name`.
+/// - Eight keys also match a long name, such as `title` for `name`.
+///   [`CupFile::from_reader()`](crate::CupFile::from_reader) lists the long
+///   names and explains where they come from.
 /// - The keys `name`, `code`, `country`, `lat`, `lon`, `elev` and `style` are
 ///   required. The other keys are optional because the CUP specification lets
 ///   a file leave out the columns after `style`. Their struct fields are
 ///   `None` when the header line lacks them.
 /// - Unknown column keys are ignored.
-/// - When a column key appears more than once, the parser uses the last one.
+/// - When a column key appears more than once, the parser uses the last one. A
+///   key and its long name count as the same key.
 pub struct ColumnMap {
     pub name: usize,
     pub code: usize,
@@ -62,19 +66,19 @@ impl TryFrom<&StringRecord> for ColumnMap {
         let mut pics = None;
 
         for (idx, header) in record.iter().enumerate() {
-            match header.to_lowercase().as_str() {
-                "name" => name = Some(idx),
+            match header.trim().to_lowercase().as_str() {
+                "name" | "title" => name = Some(idx),
                 "code" => code = Some(idx),
                 "country" => country = Some(idx),
-                "lat" => lat = Some(idx),
-                "lon" => lon = Some(idx),
-                "elev" => elev = Some(idx),
+                "lat" | "latitude" => lat = Some(idx),
+                "lon" | "longitude" => lon = Some(idx),
+                "elev" | "elevation" => elev = Some(idx),
                 "style" => style = Some(idx),
-                "rwdir" => rwdir = Some(idx),
-                "rwlen" => rwlen = Some(idx),
+                "rwdir" | "direction" => rwdir = Some(idx),
+                "rwlen" | "length" => rwlen = Some(idx),
                 "rwwidth" => rwwidth = Some(idx),
-                "freq" => freq = Some(idx),
-                "desc" => desc = Some(idx),
+                "freq" | "frequency" => freq = Some(idx),
+                "desc" | "description" => desc = Some(idx),
                 "userdata" => userdata = Some(idx),
                 "pics" => pics = Some(idx),
                 _ => {}
