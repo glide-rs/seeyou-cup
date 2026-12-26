@@ -10,9 +10,7 @@
 //! 5. The `STARTS=` record, when the task has
 //!    [multiple starts](Task::multiple_starts).
 //!
-//! The task line and the `Point=N` records go through the `csv` writer. The
-//! `Options`, `ObsZone=N` and `STARTS=` records are joined with commas by
-//! hand.
+//! All records go through the `csv` writer.
 //!
 //! [`CupFile::to_writer_with_encoding()`](crate::CupFile::to_writer_with_encoding)
 //! describes the resulting quoting and value formats.
@@ -68,9 +66,9 @@ pub fn format_task(task: &Task) -> Result<String, Error> {
         result.push_str(&format_inline_waypoint_line(*idx as usize, waypoint)?);
     }
 
-    if !task.multiple_starts.is_empty() {
+    if let Some((first, others)) = task.multiple_starts.split_first() {
         result.push('\n');
-        result.push_str(&format_multiple_starts(&task.multiple_starts)?);
+        result.push_str(&format_multiple_starts(first, others)?);
     }
 
     Ok(result)
@@ -82,7 +80,7 @@ pub fn format_task(task: &Task) -> Result<String, Error> {
 /// Only the options that are set are written, in this order: `NoStart`,
 /// `TaskTime`, `WpDis`, `NearDis`, `NearAlt`, `MinDis`, `RandomOrder`,
 /// `MaxPts`, `BeforePts`, `AfterPts`, `Bonus`. `NoStart` and `TaskTime` are
-/// written as stored. Never returns an error.
+/// written as stored. Never returns an error, like [`format_record()`].
 fn format_task_options(options: &TaskOptions) -> Result<String, Error> {
     let mut parts = vec!["Options".to_string()];
 
@@ -123,7 +121,7 @@ fn format_task_options(options: &TaskOptions) -> Result<String, Error> {
         parts.push(format!("Bonus={}", bonus));
     }
 
-    Ok(parts.join(","))
+    format_record(&parts)
 }
 
 /// Formats `obs_zone` as an `ObsZone=N` record, such as
@@ -132,7 +130,7 @@ fn format_task_options(options: &TaskOptions) -> Result<String, Error> {
 /// The [index](ObservationZone::index) and the observation zone direction
 /// (`Style`, as its number) are always written. The optional values follow
 /// when set, in this order: `R1`, `A1`, `R2`, `A2`, `A12`, `Line`. Never
-/// returns an error.
+/// returns an error, like [`format_record()`].
 fn format_observation_zone(obs_zone: &ObservationZone) -> Result<String, Error> {
     let mut parts = vec![
         format!("ObsZone={}", obs_zone.index),
@@ -158,16 +156,46 @@ fn format_observation_zone(obs_zone: &ObservationZone) -> Result<String, Error> 
         parts.push(format!("Line={}", if line { "True" } else { "False" }));
     }
 
-    Ok(parts.join(","))
+    format_record(&parts)
 }
 
 /// Formats the names of the multiple starts as a `STARTS=` record, such as
-/// `STARTS="Start1","Start2"`.
+/// `STARTS=Celovec,Hodos`.
 ///
-/// Every name is wrapped in double quotes. Never returns an error.
-fn format_multiple_starts(starts: &[String]) -> Result<String, Error> {
-    let quoted_starts: Vec<String> = starts.iter().map(|s| format!("\"{}\"", s)).collect();
-    Ok(format!("STARTS={}", quoted_starts.join(",")))
+/// `STARTS=` and the `first` name are one field, so quotes for that name
+/// enclose both, such as `"STARTS=Start, North",Hodos`. CSV readers only
+/// treat a quote as such at the start of a field, so a quote after `STARTS=`
+/// would become part of the name.
+///
+/// Never returns an error, like [`format_record()`].
+fn format_multiple_starts(first: &str, others: &[String]) -> Result<String, Error> {
+    let mut fields = vec![format!("STARTS={first}")];
+    fields.extend_from_slice(others);
+    format_record(&fields)
+}
+
+/// Formats `fields` as one record without a line terminator.
+///
+/// A field is wrapped in double quotes only when it contains a comma, a
+/// double quote or a line break.
+///
+/// This function returns `Result` because the `csv` writer and the UTF-8
+/// conversion are fallible, but it never returns an error. The `csv` writer
+/// writes a single record into memory, and its output is valid UTF-8 because
+/// all inputs are strings.
+fn format_record(fields: &[String]) -> Result<String, Error> {
+    let mut output = Vec::new();
+    {
+        let mut csv_writer = Writer::from_writer(&mut output);
+        csv_writer.write_record(fields)?;
+        csv_writer.flush()?;
+    }
+
+    let mut record = String::from_utf8(output).map_err(|e| Error::Encoding(e.to_string()))?;
+    // Removes only the `\n` that the `csv` writer adds, because whitespace
+    // before it can belong to the last field.
+    record.pop();
+    Ok(record)
 }
 
 /// Formats an inline waypoint as a `Point=N` record, such as

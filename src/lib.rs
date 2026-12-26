@@ -231,12 +231,12 @@ impl CupFile {
     /// record, the `ObsZone=N` records, the `Point=N` records and the
     /// `STARTS=` record, each only when the task has them.
     ///
-    /// In waypoint records, task lines and `Point=N` records, a field is
-    /// wrapped in double quotes only when it contains a comma, a double quote
-    /// or a line break. The `STARTS=` record wraps every waypoint name in
-    /// double quotes. The `Options` and `ObsZone=N` records are never quoted.
-    /// A task line without a description and without waypoint names has a
-    /// single empty field and is written as `""`.
+    /// A field is wrapped in double quotes only when it contains a comma, a
+    /// double quote or a line break. A key and its value are one field, so the
+    /// quotes enclose both, such as `"NoStart=12,00"`. The same applies to
+    /// `STARTS=` and the first name after it, such as
+    /// `"STARTS=Start, North",Hodos`. A task line without a description and
+    /// without waypoint names has a single empty field and is written as `""`.
     ///
     /// The boolean task options and the `Line` key of an observation zone are
     /// written as `True` or `False`.
