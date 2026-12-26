@@ -1,6 +1,6 @@
 //! Tests for writing CUP files, checked by snapshots and by reading them back.
 
-use claims::{assert_ok, assert_some, assert_some_eq};
+use claims::{assert_ok, assert_some_eq};
 use insta::assert_snapshot;
 use seeyou_cup::{
     CupFile, Distance, Elevation, Encoding, ObsZoneStyle, ObservationZone, RunwayDimension, Task,
@@ -620,17 +620,14 @@ fn test_task_options_escaping() {
     name,code,country,lat,lon,elev,style,rwdir,rwlen,rwwidth,freq,desc,userdata,pics
     -----Related Tasks-----
     First,,TP1,
-    Options,NoStart=12,00,TaskTime="3"
-    hours
+    Options,"NoStart=12,00","TaskTime=""3""
+    hours"
     Second,,TP2,
     "#);
 
     let (parsed, warnings) = assert_ok!(CupFile::from_str(&output));
     assert_eq!(warnings, []);
-    assert_eq!(parsed.tasks.len(), 3);
-    let options = assert_some!(&parsed.tasks[0].options);
-    assert_some_eq!(&options.no_start, "12");
-    assert_some_eq!(&options.task_time, "\"3\"");
+    assert_eq!(parsed, cup_file);
 }
 
 #[test]

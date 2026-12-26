@@ -10,9 +10,7 @@
 //! 5. The `STARTS=` record, when the task has
 //!    [multiple starts](Task::multiple_starts).
 //!
-//! The task line, the `Point=N` records and the `STARTS=` record go through the
-//! `csv` writer. The `Options` and `ObsZone=N` records are joined with commas
-//! by hand.
+//! All records go through the `csv` writer.
 //!
 //! [`CupFile::to_writer_with_encoding()`](crate::CupFile::to_writer_with_encoding)
 //! describes the resulting quoting and value formats.
@@ -82,7 +80,7 @@ pub fn format_task(task: &Task) -> Result<String, Error> {
 /// Only the options that are set are written, in this order: `NoStart`,
 /// `TaskTime`, `WpDis`, `NearDis`, `NearAlt`, `MinDis`, `RandomOrder`,
 /// `MaxPts`, `BeforePts`, `AfterPts`, `Bonus`. `NoStart` and `TaskTime` are
-/// written as stored. Never returns an error.
+/// written as stored. Never returns an error, like [`format_record()`].
 fn format_task_options(options: &TaskOptions) -> Result<String, Error> {
     let mut parts = vec!["Options".to_string()];
 
@@ -123,7 +121,7 @@ fn format_task_options(options: &TaskOptions) -> Result<String, Error> {
         parts.push(format!("Bonus={}", bonus));
     }
 
-    Ok(parts.join(","))
+    format_record(&parts)
 }
 
 /// Formats `obs_zone` as an `ObsZone=N` record, such as
@@ -132,7 +130,7 @@ fn format_task_options(options: &TaskOptions) -> Result<String, Error> {
 /// The [index](ObservationZone::index) and the observation zone direction
 /// (`Style`, as its number) are always written. The optional values follow
 /// when set, in this order: `R1`, `A1`, `R2`, `A2`, `A12`, `Line`. Never
-/// returns an error.
+/// returns an error, like [`format_record()`].
 fn format_observation_zone(obs_zone: &ObservationZone) -> Result<String, Error> {
     let mut parts = vec![
         format!("ObsZone={}", obs_zone.index),
@@ -158,7 +156,7 @@ fn format_observation_zone(obs_zone: &ObservationZone) -> Result<String, Error> 
         parts.push(format!("Line={}", if line { "True" } else { "False" }));
     }
 
-    Ok(parts.join(","))
+    format_record(&parts)
 }
 
 /// Formats the names of the multiple starts as a `STARTS=` record, such as
