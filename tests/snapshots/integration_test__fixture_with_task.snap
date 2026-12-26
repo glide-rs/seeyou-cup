@@ -10,8 +10,10 @@ CupFile {
             country: "",
             latitude: 50.77875,
             longitude: 6.243633333333333,
-            elevation: Meters(
-                287.0,
+            elevation: Some(
+                Meters(
+                    287.0,
+                ),
             ),
             style: Waypoint,
             runway_direction: None,
@@ -28,8 +30,10 @@ CupFile {
             country: "",
             latitude: 49.17451666666667,
             longitude: 6.754866666666667,
-            elevation: Meters(
-                280.0,
+            elevation: Some(
+                Meters(
+                    280.0,
+                ),
             ),
             style: Waypoint,
             runway_direction: None,
@@ -46,8 +50,10 @@ CupFile {
             country: "",
             latitude: 49.776583333333335,
             longitude: 9.727233333333333,
-            elevation: Meters(
-                347.0,
+            elevation: Some(
+                Meters(
+                    347.0,
+                ),
             ),
             style: Waypoint,
             runway_direction: None,
@@ -64,8 +70,10 @@ CupFile {
             country: "",
             latitude: 50.98445,
             longitude: 6.276033333333333,
-            elevation: Meters(
-                61.0,
+            elevation: Some(
+                Meters(
+                    61.0,
+                ),
             ),
             style: Waypoint,
             runway_direction: None,

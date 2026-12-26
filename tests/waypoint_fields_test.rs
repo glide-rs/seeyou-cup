@@ -19,8 +19,10 @@ fn test_parse_basic_waypoint() {
         country: "UK",
         latitude: 51.796816666666665,
         longitude: -4.083383333333333,
-        elevation: Feet(
-            525.0,
+        elevation: Some(
+            Feet(
+                525.0,
+            ),
         ),
         style: Waypoint,
         runway_direction: None,
@@ -49,8 +51,10 @@ fn test_parse_airport() {
         country: "SI",
         latitude: 46.356316666666665,
         longitude: 14.17445,
-        elevation: Meters(
-            504.0,
+        elevation: Some(
+            Meters(
+                504.0,
+            ),
         ),
         style: SolidAirfield,
         runway_direction: Some(
@@ -85,8 +89,10 @@ fn test_parse_outlanding() {
         country: "FR",
         latitude: 45.558616666666666,
         longitude: 6.234166666666667,
-        elevation: Meters(
-            299.9,
+        elevation: Some(
+            Meters(
+                299.9,
+            ),
         ),
         style: Outlanding,
         runway_direction: Some(
@@ -323,7 +329,7 @@ fn test_elevation_no_unit_defaults_to_meters() {
 "#;
 
     let (cup, _) = assert_ok!(CupFile::from_str(input));
-    assert_matches!(&cup.waypoints[0].elevation, Elevation::Meters(500.0));
+    assert_matches!(&cup.waypoints[0].elevation, Some(Elevation::Meters(500.0)));
 }
 
 #[test]
@@ -333,7 +339,7 @@ fn test_elevation_decimal_separator_must_be_point() {
 "#;
 
     let (cup, _) = assert_ok!(CupFile::from_str(input));
-    assert_matches!(&cup.waypoints[0].elevation, Elevation::Meters(v) if (v - 504.5).abs() < 0.01);
+    assert_matches!(&cup.waypoints[0].elevation, Some(Elevation::Meters(v)) if (v - 504.5).abs() < 0.01);
 }
 
 #[test]
@@ -342,9 +348,10 @@ fn test_invalid_numeric_elevation() {
 "Test",T,XX,5147.809N,00405.003W,invalid,1
 "#;
     let (cup, warnings) = assert_ok!(CupFile::from_str(input));
-    assert_eq!(cup.waypoints.len(), 0);
+    assert_eq!(cup.waypoints.len(), 1);
+    assert_eq!(cup.waypoints[0].elevation, None);
     assert_eq!(warnings.len(), 1);
-    insta::assert_compact_debug_snapshot!(warnings, @r#"[Warning(ParseIssue { message: "Skipped waypoint: Invalid elevation unit: 'invalid'", line: Some(2) })]"#);
+    insta::assert_compact_debug_snapshot!(warnings, @r#"[Warning(ParseIssue { message: "Ignored field: Invalid elevation unit: 'invalid'", line: Some(2) })]"#);
 }
 
 #[test]
@@ -353,9 +360,34 @@ fn test_invalid_elevation_unit() {
 "Test",T,XX,5147.809N,00405.003W,500km,1
 "#;
     let (cup, warnings) = assert_ok!(CupFile::from_str(input));
-    assert_eq!(cup.waypoints.len(), 0);
+    assert_eq!(cup.waypoints.len(), 1);
+    assert_eq!(cup.waypoints[0].elevation, None);
     assert_eq!(warnings.len(), 1);
-    insta::assert_compact_debug_snapshot!(warnings, @r#"[Warning(ParseIssue { message: "Skipped waypoint: Invalid elevation: '500km'", line: Some(2) })]"#);
+    insta::assert_compact_debug_snapshot!(warnings, @r#"[Warning(ParseIssue { message: "Ignored field: Invalid elevation: '500km'", line: Some(2) })]"#);
+}
+
+#[test]
+fn test_empty_elevation() {
+    let input = r#"name,code,country,lat,lon,elev,style
+"Empty",E,XX,5147.809N,00405.003W,,3
+"Blank",B,XX,5147.809N,00405.003W,  ,3
+"#;
+    let (cup, warnings) = assert_ok!(CupFile::from_str(input));
+    assert_eq!(cup.waypoints.len(), 2);
+    assert_eq!(cup.waypoints[0].elevation, None);
+    assert_eq!(cup.waypoints[1].elevation, None);
+    assert_eq!(warnings, []);
+}
+
+#[test]
+fn test_elevation_unit_without_number() {
+    let input = r#"name,code,country,lat,lon,elev,style
+"Test",T,XX,5147.809N,00405.003W,-m,3
+"#;
+    let (cup, warnings) = assert_ok!(CupFile::from_str(input));
+    assert_eq!(cup.waypoints.len(), 1);
+    assert_eq!(cup.waypoints[0].elevation, None);
+    insta::assert_compact_debug_snapshot!(warnings, @r#"[Warning(ParseIssue { message: "Ignored field: Invalid elevation: '-m'", line: Some(2) })]"#);
 }
 
 // `°` takes two bytes in UTF-8. The unit suffix lookup must slice the field
@@ -363,18 +395,18 @@ fn test_invalid_elevation_unit() {
 #[test]
 fn test_unicode_dimension_warnings() {
     let input = "name,code,country,lat,lon,elev,style,rwlen,rwwidth\n\
-                 Invalid,,,0000.000N,00000.000E,°x,1,,\n\
-                 Valid,,,0000.000N,00000.000E,0m,1,°x,°x\n";
+                 Elevation,,,0000.000N,00000.000E,°x,1,,\n\
+                 Runway,,,0000.000N,00000.000E,0m,1,°x,°x\n";
     let (cup, warnings) = assert_ok!(CupFile::from_str(input));
-    assert_eq!(cup.waypoints.len(), 1);
-    assert_eq!(cup.waypoints[0].name, "Valid");
-    assert_eq!(cup.waypoints[0].runway_length, None);
-    assert_eq!(cup.waypoints[0].runway_width, None);
+    assert_eq!(cup.waypoints.len(), 2);
+    assert_eq!(cup.waypoints[0].elevation, None);
+    assert_eq!(cup.waypoints[1].runway_length, None);
+    assert_eq!(cup.waypoints[1].runway_width, None);
     let warnings: Vec<_> = warnings.iter().map(|w| (w.line(), w.message())).collect();
     assert_eq!(
         warnings,
         [
-            (Some(2), "Skipped waypoint: Invalid elevation unit: 'x'"),
+            (Some(2), "Ignored field: Invalid elevation unit: 'x'"),
             (Some(3), "Ignored field: Invalid runway dimension unit: 'x'"),
             (Some(3), "Ignored field: Invalid runway dimension unit: 'x'"),
         ]
@@ -391,9 +423,9 @@ fn test_mixed_elevation_units_in_same_file() {
 
     let (cup, _) = assert_ok!(CupFile::from_str(input));
     assert_eq!(cup.waypoints.len(), 3);
-    assert_matches!(&cup.waypoints[0].elevation, Elevation::Meters(500.0));
-    assert_matches!(&cup.waypoints[1].elevation, Elevation::Feet(1640.0));
-    assert_matches!(&cup.waypoints[2].elevation, Elevation::Meters(300.0));
+    assert_matches!(&cup.waypoints[0].elevation, Some(Elevation::Meters(500.0)));
+    assert_matches!(&cup.waypoints[1].elevation, Some(Elevation::Feet(1640.0)));
+    assert_matches!(&cup.waypoints[2].elevation, Some(Elevation::Meters(300.0)));
 }
 
 #[test]

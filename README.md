@@ -36,7 +36,9 @@ let (cup_file, warnings) = CupFile::from_str(cup_content).unwrap();
 for waypoint in &cup_file.waypoints {
     println!("Waypoint: {} ({})", waypoint.name, waypoint.code);
     println!("  Location: {:.3}°N, {:.3}°W", waypoint.latitude, waypoint.longitude);
-    println!("  Elevation: {:.0}m", waypoint.elevation.to_meters());
+    if let Some(elevation) = &waypoint.elevation {
+        println!("  Elevation: {:.0}m", elevation.to_meters());
+    }
 }
 
 // Access tasks
@@ -62,7 +64,7 @@ let waypoint = Waypoint {
     country: "US".to_string(),
     latitude: 40.25833,  // 40°15.500'N
     longitude: -73.92083, // 73°55.250'W  
-    elevation: Elevation::Meters(150.0),
+    elevation: Some(Elevation::Meters(150.0)),
     style: WaypointStyle::SolidAirfield,
     runway_direction: Some(90),
     runway_length: Some(seeyou_cup::RunwayDimension::Meters(800.0)),

@@ -56,13 +56,13 @@ impl From<ParseIssue> for Error {
 ///
 /// - A waypoint in the waypoint section that can't be read is left out of
 ///   [`CupFile::waypoints`](crate::CupFile::waypoints). This happens when its
-///   name is empty or its latitude, longitude or elevation is invalid. The
-///   message starts with `Skipped waypoint:`.
-/// - A `style`, `rwdir`, `rwlen` or `rwwidth` field with an invalid value is
-///   ignored, and the waypoint is kept. An unknown waypoint style becomes
-///   [`WaypointStyle::Unknown`](crate::WaypointStyle::Unknown). An invalid
-///   runway direction, runway length or runway width becomes `None`. The
-///   message starts with `Ignored field:`.
+///   name is empty or its latitude or longitude is invalid. The message starts
+///   with `Skipped waypoint:`.
+/// - An `elev`, `style`, `rwdir`, `rwlen` or `rwwidth` field with an invalid
+///   value is ignored, and the waypoint is kept. An unknown waypoint style
+///   becomes [`WaypointStyle::Unknown`](crate::WaypointStyle::Unknown). An
+///   invalid elevation, runway direction, runway length or runway width becomes
+///   `None`. The message starts with `Ignored field:`.
 ///
 /// An [inline waypoint](crate::Task::points) gets the same `Ignored field:`
 /// warnings, but a problem that would skip it stops reading instead.

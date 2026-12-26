@@ -446,6 +446,34 @@ Point=1,"Airport",AIRP,SI,4621.379N,01410.467E,504.0m,5,144,1130.0m,30m,123.500,
 }
 
 #[test]
+fn test_inline_waypoint_with_empty_elevation() {
+    let input = r#"name,code,country,lat,lon,elev,style
+-----Related Tasks-----
+"Task",,"TP1",
+Point=1,"TP1",T1,XX,5148.000N,00406.000W,,1
+"#;
+
+    let (cup, warnings) = assert_ok!(CupFile::from_str(input));
+    assert_eq!(cup.tasks[0].points.len(), 1);
+    assert_eq!(cup.tasks[0].points[0].1.elevation, None);
+    assert_eq!(warnings, []);
+}
+
+#[test]
+fn test_inline_waypoint_with_invalid_elevation() {
+    let input = r#"name,code,country,lat,lon,elev,style
+-----Related Tasks-----
+"Task",,"TP1",
+Point=1,"TP1",T1,XX,5148.000N,00406.000W,-m,1
+"#;
+
+    let (cup, warnings) = assert_ok!(CupFile::from_str(input));
+    assert_eq!(cup.tasks[0].points.len(), 1);
+    assert_eq!(cup.tasks[0].points[0].1.elevation, None);
+    insta::assert_compact_debug_snapshot!(warnings, @r#"[Warning(ParseIssue { message: "Ignored field: Invalid elevation: '-m'", line: Some(4) })]"#);
+}
+
+#[test]
 fn test_mixed_inline_and_reference_waypoints() {
     let input = r#"name,code,country,lat,lon,elev,style
 "Start","S",XX,5147.809N,00405.003W,500m,2
