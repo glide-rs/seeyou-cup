@@ -3,15 +3,24 @@
 use crate::FromStr;
 use std::fmt::{Display, Formatter};
 
+/// Returns `s` without `suffix` at its end, or `None` when `s` ends
+/// differently. ASCII letters match in any case.
+fn strip_suffix_ignore_case<'a>(s: &'a str, suffix: &str) -> Option<&'a str> {
+    let suffix_start = s.len().checked_sub(suffix.len())?;
+    let (rest, end) = s.split_at_checked(suffix_start)?;
+    end.eq_ignore_ascii_case(suffix).then_some(rest)
+}
+
 /// Defines a length type with one variant per unit, plus its [`Display`] and
 /// [`FromStr`] implementations.
 ///
 /// The arguments are the type's attributes and docs, its name, the name used
 /// in parse error messages, and the `Variant = "suffix"` pairs, each with its
 /// own docs. The type must have a `Meters` variant, because a value without a
-/// unit suffix is in meters. Parsing tries the suffixes in the listed order,
-/// so a suffix that ends another suffix (`m` ends `km` and `nm`) must come
-/// after it.
+/// unit suffix is in meters. The suffixes are lowercase, because [`Display`]
+/// writes them as listed. Parsing matches them in any case and tries them in
+/// the listed order, so a suffix that ends another suffix (`m` ends `km` and
+/// `nm`) must come after it.
 macro_rules! dimension_enum {
     (
         $(#[$meta:meta])*
@@ -27,8 +36,8 @@ macro_rules! dimension_enum {
             $( $(#[$variant_meta])* $variant(f64) ),*
         }
 
-        /// Writes the number in its shortest form followed by the unit
-        /// suffix, such as `504m` for 504 meters.
+        /// Writes the number in its shortest form followed by the lowercase
+        /// unit suffix, such as `504m` for 504 meters.
         impl Display for $name {
             fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
                 match self {
@@ -47,7 +56,7 @@ macro_rules! dimension_enum {
                 let s = s.trim();
 
                 $(
-                    if let Some(value_str) = s.strip_suffix($suffix) {
+                    if let Some(value_str) = strip_suffix_ignore_case(s, $suffix) {
                         let value: f64 = value_str
                             .parse()
                             .map_err(|_| format!("Invalid {}: '{s}'", $display_name))?;
@@ -79,10 +88,11 @@ dimension_enum!(
     ///
     /// Parsing with [`str::parse()`] accepts these unit suffixes: `m` for
     /// meters and `ft` for feet. A number without a suffix is in meters. The
-    /// suffixes are case-sensitive, and no space may come between the number
-    /// and the suffix. Spaces around the whole value are ignored. Before a
-    /// suffix, the number uses the syntax of [`f64`], so the decimal separator
-    /// is `.`. Parsing fails with one of these `String` messages:
+    /// suffixes match in any case, so `FT` also means feet. No space may come
+    /// between the number and the suffix. Spaces around the whole value are
+    /// ignored. Before a suffix, the number uses the syntax of [`f64`], so the
+    /// decimal separator is `.`. Parsing fails with one of these `String`
+    /// messages:
     ///
     /// - `Invalid elevation unit: '<unit>'` when the value doesn't end with an
     ///   accepted suffix but contains a letter. `<unit>` is the text from the
@@ -93,6 +103,11 @@ dimension_enum!(
     ///
     /// Without a suffix, any letter causes the unit error, so `1e3` fails while
     /// `1e3m` is valid.
+    ///
+    /// The CUP specification does not allow suffixes that are not lowercase.
+    /// Parsing accepts them for backward compatibility with existing files that
+    /// do not follow the specification. Values are always written with the
+    /// lowercase suffix.
     ///
     /// The derived `==` and `<` compare the unit first and the number second.
     /// Values in different units therefore don't compare by height, and
@@ -110,7 +125,11 @@ dimension_enum!(
     /// assert_eq!(elevation.to_meters(), 304.8);
     ///
     /// assert_eq!("504".parse::<Elevation>()?, Elevation::Meters(504.0));
-    /// assert!("504M".parse::<Elevation>().is_err());
+    ///
+    /// // Suffixes match in any case and are written in lowercase.
+    /// let elevation: Elevation = "504M".parse()?;
+    /// assert_eq!(elevation, Elevation::Meters(504.0));
+    /// assert_eq!(elevation.to_string(), "504m");
     /// # Ok(())
     /// # }
     /// ```
@@ -153,12 +172,12 @@ dimension_enum!(
     /// [`Waypoint::runway_width`](crate::Waypoint::runway_width) use it.
     ///
     /// Parsing with [`str::parse()`] accepts these unit suffixes: `m` for
-    /// meters, `nm` for nautical miles and `ml` for statute miles. A number
-    /// without a suffix is in meters. The suffixes are case-sensitive, and no
-    /// space may come between the number and the suffix. Spaces around the
-    /// whole value are ignored. Before a suffix, the number uses the syntax of
-    /// [`f64`], so the decimal separator is `.`. Parsing fails with one of
-    /// these `String` messages:
+    /// meters, `ft` for feet, `nm` for nautical miles and `ml` for statute
+    /// miles. A number without a suffix is in meters. The suffixes match in any
+    /// case, so `NM` also means nautical miles. No space may come between the
+    /// number and the suffix. Spaces around the whole value are ignored. Before
+    /// a suffix, the number uses the syntax of [`f64`], so the decimal separator
+    /// is `.`. Parsing fails with one of these `String` messages:
     ///
     /// - `Invalid runway dimension unit: '<unit>'` when the value doesn't end
     ///   with an accepted suffix but contains a letter. `<unit>` is the text
@@ -169,6 +188,12 @@ dimension_enum!(
     ///
     /// Without a suffix, any letter causes the unit error, so `1e3` fails while
     /// `1e3m` is valid.
+    ///
+    /// The CUP specification does not allow `ft` for runway sizes, and it does
+    /// not allow suffixes that are not lowercase. Parsing accepts both for
+    /// backward compatibility with existing files that do not follow the
+    /// specification. Values are always written with the lowercase suffix, and
+    /// values in feet are written as `ft`, without a conversion to meters.
     ///
     /// The derived `==` and `<` compare the unit first and the number second.
     /// Values in different units therefore don't compare by length. To compare
@@ -193,6 +218,12 @@ dimension_enum!(
         NauticalMiles = "nm",
         /// A length in statute miles, written with the suffix `ml`.
         StatuteMiles = "ml",
+        /// A length in feet, written with the suffix `ft`.
+        ///
+        /// The CUP specification does not allow `ft` for runway sizes. This
+        /// variant exists for backward compatibility with existing files that
+        /// do not follow the specification.
+        Feet = "ft",
         /// A length in meters, written with the suffix `m` or without a suffix.
         Meters = "m",
     ]
@@ -201,11 +232,12 @@ dimension_enum!(
 impl RunwayDimension {
     /// Returns the value in meters.
     ///
-    /// It converts with 1852 meters per nautical mile and 1609.344 meters per
-    /// statute mile.
+    /// It converts with 0.3048 meters per foot, 1852 meters per nautical mile
+    /// and 1609.344 meters per statute mile.
     pub fn to_meters(&self) -> f64 {
         match self {
             RunwayDimension::Meters(m) => *m,
+            RunwayDimension::Feet(ft) => ft * 0.3048,
             RunwayDimension::NauticalMiles(nm) => nm * 1852.0,
             RunwayDimension::StatuteMiles(mi) => mi * 1609.344,
         }
@@ -223,11 +255,11 @@ dimension_enum!(
     ///
     /// Parsing with [`str::parse()`] accepts these unit suffixes: `m` for
     /// meters, `km` for kilometers, `nm` for nautical miles and `ml` for
-    /// statute miles. A number without a suffix is in meters. The suffixes are
-    /// case-sensitive, and no space may come between the number and the suffix.
-    /// Spaces around the whole value are ignored. Before a suffix, the number
-    /// uses the syntax of [`f64`], so the decimal separator is `.`. Parsing
-    /// fails with one of these `String` messages:
+    /// statute miles. A number without a suffix is in meters. The suffixes match
+    /// in any case, so `KM` also means kilometers. No space may come between the
+    /// number and the suffix. Spaces around the whole value are ignored. Before
+    /// a suffix, the number uses the syntax of [`f64`], so the decimal separator
+    /// is `.`. Parsing fails with one of these `String` messages:
     ///
     /// - `Invalid distance unit: '<unit>'` when the value doesn't end with an
     ///   accepted suffix but contains a letter. `<unit>` is the text from the
@@ -238,6 +270,11 @@ dimension_enum!(
     ///
     /// Without a suffix, any letter causes the unit error, so `1e3` fails while
     /// `1e3m` is valid.
+    ///
+    /// The CUP specification does not allow suffixes that are not lowercase.
+    /// Parsing accepts them for backward compatibility with existing files that
+    /// do not follow the specification. Values are always written with the
+    /// lowercase suffix.
     ///
     /// The derived `==` and `<` compare the unit first and the number second.
     /// Values in different units therefore don't compare by length, and

@@ -140,10 +140,12 @@ fn format_elevation(elev: &Elevation) -> String {
 
 /// Formats a runway dimension with a short unit label.
 ///
-/// Meters have no decimal places. Nautical miles and statute miles have two.
+/// Meters and feet have no decimal places. Nautical miles and statute miles
+/// have two.
 fn format_runway_dimension(dim: &RunwayDimension) -> String {
     match dim {
         RunwayDimension::Meters(m) => format!("{:.0}m", m),
+        RunwayDimension::Feet(ft) => format!("{:.0}ft", ft),
         RunwayDimension::NauticalMiles(nm) => format!("{:.2}nm", nm),
         RunwayDimension::StatuteMiles(mi) => format!("{:.2}mi", mi),
     }

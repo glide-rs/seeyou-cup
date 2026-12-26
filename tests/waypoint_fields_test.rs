@@ -333,6 +333,18 @@ fn test_elevation_no_unit_defaults_to_meters() {
 }
 
 #[test]
+fn test_elevation_unit_in_uppercase() {
+    let input = r#"name,code,country,lat,lon,elev,style
+"Test",T,XX,5147.809N,00405.003W,300M,1
+"#;
+
+    let (cup, warnings) = assert_ok!(CupFile::from_str(input));
+    assert_eq!(cup.waypoints.len(), 1);
+    assert_eq!(cup.waypoints[0].elevation, Some(Elevation::Meters(300.0)));
+    assert_eq!(warnings, []);
+}
+
+#[test]
 fn test_elevation_decimal_separator_must_be_point() {
     let input = r#"name,code,country,lat,lon,elev,style
 "Test",T,XX,5147.809N,00405.003W,504.5m,1
@@ -543,6 +555,19 @@ fn test_runway_length_statute_miles() {
         &cup.waypoints[0].runway_length,
         Some(RunwayDimension::StatuteMiles(v)) if (v - 2.0).abs() < 0.01
     );
+}
+
+#[test]
+fn test_runway_size_in_feet() {
+    let input = r#"name,code,country,lat,lon,elev,style,rwdir,rwlen,rwwidth
+"Test",LJBL,SI,4621.379N,01410.467E,504.0m,5,144,3120ft,75ft
+"#;
+
+    let (cup, warnings) = assert_ok!(CupFile::from_str(input));
+    let waypoint = &cup.waypoints[0];
+    assert_eq!(waypoint.runway_length, Some(RunwayDimension::Feet(3120.0)));
+    assert_eq!(waypoint.runway_width, Some(RunwayDimension::Feet(75.0)));
+    assert_eq!(warnings, []);
 }
 
 #[test]
