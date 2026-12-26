@@ -67,7 +67,8 @@ impl CupFile {
     /// # Column keys
     ///
     /// The header line names the columns, so they can appear in any order.
-    /// Column keys are matched case-insensitively.
+    /// Column keys are matched case-insensitively, and whitespace around them is
+    /// ignored.
     ///
     /// - Required: `name`, `code`, `country`, `lat`, `lon`, `elev`, `style`.
     /// - Optional: `rwdir`, `rwlen`, `rwwidth`, `freq`, `desc`, `userdata`,
@@ -75,8 +76,8 @@ impl CupFile {
     ///
     /// Unknown column keys are ignored. A record can have fewer fields than
     /// the header line. The missing fields count as empty. Spaces next to a
-    /// comma are kept, so ` code` doesn't match `code`. When a column key
-    /// appears more than once, the last one is used.
+    /// comma in a record are part of the field. When a column key appears more
+    /// than once, the last one is used.
     ///
     /// # Errors
     ///

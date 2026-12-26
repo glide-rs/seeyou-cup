@@ -67,8 +67,11 @@ fn test_original_seeyou_column_keys() {
 fn test_whitespace_around_column_keys() {
     let input = "name, code,country ,\tlat,lon,elev,style, desc \n\
         Test,T,XX,5147.809N,00405.003W,500m,1,Some text\n";
-    let err = assert_err!(CupFile::from_str(input));
-    insta::assert_snapshot!(err, @"Parse error on line 1: Missing required column: code");
+    let (cup, warnings) = assert_ok!(CupFile::from_str(input));
+    assert!(warnings.is_empty());
+    assert_eq!(cup.waypoints[0].code, "T");
+    assert_eq!(cup.waypoints[0].country, "XX");
+    assert_eq!(cup.waypoints[0].description, "Some text");
 }
 
 #[test]

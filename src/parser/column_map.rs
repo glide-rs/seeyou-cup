@@ -11,9 +11,9 @@ use csv::StringRecord;
 /// field at the same position in every waypoint record. Columns may appear in
 /// any order.
 ///
-/// - A column key matches when it equals a known key after lowercasing, so
-///   `Name` and `NAME` both match `name`. Surrounding whitespace is not
-///   removed.
+/// - A column key matches when it equals a known key after removing
+///   surrounding whitespace and lowercasing, so `NAME` and ` name` both match
+///   `name`.
 /// - The keys `name`, `code`, `country`, `lat`, `lon`, `elev` and `style` are
 ///   required. The other keys are optional because the CUP specification lets
 ///   a file leave out the columns after `style`. Their struct fields are
@@ -62,7 +62,7 @@ impl TryFrom<&StringRecord> for ColumnMap {
         let mut pics = None;
 
         for (idx, header) in record.iter().enumerate() {
-            match header.to_lowercase().as_str() {
+            match header.trim().to_lowercase().as_str() {
                 "name" => name = Some(idx),
                 "code" => code = Some(idx),
                 "country" => country = Some(idx),
