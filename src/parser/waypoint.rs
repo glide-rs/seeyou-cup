@@ -63,9 +63,10 @@ pub fn parse_waypoints(
 /// - An invalid elevation, runway direction, runway length or runway width
 ///   becomes `None`.
 ///
-/// Empty runway fields and an elevation that is empty or contains only
-/// whitespace become `None` without a warning. The code, country, frequency,
-/// description and user data are copied without checks.
+/// An elevation or runway field that is empty or contains only whitespace
+/// becomes `None` without a warning, because some CUP files pad empty fields
+/// with spaces. The code, country, frequency, description and user data are
+/// copied without checks.
 pub fn parse_waypoint(
     column_map: &ColumnMap,
     record: &StringRecord,
@@ -111,7 +112,7 @@ pub fn parse_waypoint(
     };
 
     let runway_direction = column_map.rwdir.and_then(|idx| record.get(idx));
-    let runway_direction = runway_direction.filter(|s| !s.is_empty());
+    let runway_direction = runway_direction.filter(|s| !s.trim().is_empty());
     let runway_direction = runway_direction.map(parse_runway_direction).transpose();
     let runway_direction = runway_direction
         .inspect_err(|error| {
@@ -121,7 +122,7 @@ pub fn parse_waypoint(
         .unwrap_or_default();
 
     let runway_length = column_map.rwlen.and_then(|idx| record.get(idx));
-    let runway_length = runway_length.filter(|s| !s.is_empty());
+    let runway_length = runway_length.filter(|s| !s.trim().is_empty());
     let runway_length = runway_length.map(|s| s.parse()).transpose();
     let runway_length = runway_length
         .inspect_err(|error| {
@@ -131,7 +132,7 @@ pub fn parse_waypoint(
         .unwrap_or_default();
 
     let runway_width = column_map.rwwidth.and_then(|idx| record.get(idx));
-    let runway_width = runway_width.filter(|s| !s.is_empty());
+    let runway_width = runway_width.filter(|s| !s.trim().is_empty());
     let runway_width = runway_width.map(|s| s.parse()).transpose();
     let runway_width = runway_width
         .inspect_err(|error| {

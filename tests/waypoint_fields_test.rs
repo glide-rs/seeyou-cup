@@ -570,6 +570,28 @@ fn test_invalid_runway_dimension_unit() {
 }
 
 #[test]
+fn test_whitespace_only_runway_fields() {
+    let input = "name,code,country,lat,lon,elev,style,rwdir,rwlen,rwwidth,freq\n\
+                 Test,T,XX,5147.809N,00405.003W,500m,1,   ,      ,\t,123.500\n";
+    let (cup, warnings) = assert_ok!(CupFile::from_str(input));
+    assert_eq!(cup.waypoints.len(), 1);
+    assert_eq!(cup.waypoints[0].runway_direction, None);
+    assert_eq!(cup.waypoints[0].runway_length, None);
+    assert_eq!(cup.waypoints[0].runway_width, None);
+    insta::assert_compact_debug_snapshot!(warnings, @"[]");
+}
+
+#[test]
+fn test_runway_direction_with_surrounding_whitespace() {
+    let input = "name,code,country,lat,lon,elev,style,rwdir\n\
+                 Test,T,XX,5147.809N,00405.003W,500m,5, 144\n";
+    let (cup, warnings) = assert_ok!(CupFile::from_str(input));
+    assert_eq!(cup.waypoints.len(), 1);
+    assert_eq!(cup.waypoints[0].runway_direction, None);
+    insta::assert_compact_debug_snapshot!(warnings, @r#"[Warning(ParseIssue { message: "Ignored field: Invalid runway direction: ' 144'", line: Some(2) })]"#);
+}
+
+#[test]
 fn test_frequency_format() {
     let input = r#"name,code,country,lat,lon,elev,style,rwdir,rwlen,rwwidth,freq
 "Test",LJBL,SI,4621.379N,01410.467E,504.0m,5,144,1130.0m,,123.500

@@ -83,24 +83,24 @@ pub struct Waypoint {
     /// middle direction of the first takeoff sector. The writer pads the value
     /// to 3 digits, such as `070`.
     ///
-    /// It is `None` when the column is missing or the field is empty. A value
-    /// that is not a whole number from 0 to 65535 becomes `None` with a
-    /// warning. Within that range the parser accepts any value, including
-    /// values above 359.
+    /// It is `None` when the column is missing, or when the field is empty or
+    /// contains only whitespace. Any other value that is not a whole number
+    /// from 0 to 65535 becomes `None` with a warning. Within that range the
+    /// parser accepts any value, including values above 359.
     pub runway_direction: Option<u16>,
     /// Length of the runway, from the `rwlen` column.
     ///
     /// The CUP specification uses it only for the airfield and outlanding
     /// styles (2 to 5). The parser does not check this. It is `None` when the
-    /// column is missing or the field is empty. An invalid value becomes
-    /// `None` with a warning.
+    /// column is missing, or when the field is empty or contains only
+    /// whitespace. Any other invalid value becomes `None` with a warning.
     pub runway_length: Option<RunwayDimension>,
     /// Width of the runway, from the `rwwidth` column.
     ///
     /// The CUP specification uses it only for the airfield and outlanding
     /// styles (2 to 5). The parser does not check this. It is `None` when the
-    /// column is missing or the field is empty. An invalid value becomes
-    /// `None` with a warning.
+    /// column is missing, or when the field is empty or contains only
+    /// whitespace. Any other invalid value becomes `None` with a warning.
     pub runway_width: Option<RunwayDimension>,
     /// Radio frequency of the airport, such as `123.500`, from the `freq`
     /// column.
