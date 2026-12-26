@@ -1,6 +1,6 @@
 //! Tests for writing CUP files, checked by snapshots and by reading them back.
 
-use claims::{assert_ok, assert_some_eq};
+use claims::{assert_ok, assert_some, assert_some_eq};
 use insta::assert_snapshot;
 use seeyou_cup::{
     CupFile, Distance, Elevation, Encoding, ObsZoneStyle, ObservationZone, RunwayDimension, Task,
@@ -592,4 +592,96 @@ Point=1,TP1,T1,XX,5148.000N,00406.000W,,1
     let (parsed, warnings) = assert_ok!(CupFile::from_str(&output));
     assert_eq!(parsed, cup_file);
     assert_eq!(warnings, []);
+}
+
+/// Parses a file with two tasks, so that trimming the end of the file can't
+/// affect the records of the first task.
+fn cup_file_with_two_tasks() -> CupFile {
+    let input = "name,code,country,lat,lon,elev,style
+-----Related Tasks-----
+First,,TP1,
+Second,,TP2,
+";
+    let (cup_file, _) = assert_ok!(CupFile::from_str(input));
+    cup_file
+}
+
+#[test]
+fn test_task_options_escaping() {
+    let mut cup_file = cup_file_with_two_tasks();
+    cup_file.tasks[0].options = Some(TaskOptions {
+        no_start: Some("12,00".to_string()),
+        task_time: Some("\"3\"\nhours".to_string()),
+        ..Default::default()
+    });
+
+    let output = assert_ok!(cup_file.to_string());
+    assert_snapshot!(output, @r#"
+    name,code,country,lat,lon,elev,style,rwdir,rwlen,rwwidth,freq,desc,userdata,pics
+    -----Related Tasks-----
+    First,,TP1,
+    Options,NoStart=12,00,TaskTime="3"
+    hours
+    Second,,TP2,
+    "#);
+
+    let (parsed, warnings) = assert_ok!(CupFile::from_str(&output));
+    assert_eq!(warnings, []);
+    assert_eq!(parsed.tasks.len(), 3);
+    let options = assert_some!(&parsed.tasks[0].options);
+    assert_some_eq!(&options.no_start, "12");
+    assert_some_eq!(&options.task_time, "\"3\"");
+}
+
+#[test]
+fn test_task_options_trailing_whitespace_roundtrip() {
+    let mut cup_file = cup_file_with_two_tasks();
+    cup_file.tasks[0].options = Some(TaskOptions {
+        no_start: Some("12:00 ".to_string()),
+        ..Default::default()
+    });
+
+    let output = assert_ok!(cup_file.to_string());
+    let (parsed, _) = assert_ok!(CupFile::from_str(&output));
+    assert_eq!(parsed, cup_file);
+}
+
+#[test]
+fn test_multiple_starts() {
+    let mut cup_file = cup_file_with_two_tasks();
+    cup_file.tasks[0].multiple_starts = vec!["Celovec".to_string(), "Hodos".to_string()];
+
+    let output = assert_ok!(cup_file.to_string());
+    assert_snapshot!(output, @r#"
+    name,code,country,lat,lon,elev,style,rwdir,rwlen,rwwidth,freq,desc,userdata,pics
+    -----Related Tasks-----
+    First,,TP1,
+    STARTS="Celovec","Hodos"
+    Second,,TP2,
+    "#);
+
+    let (parsed, warnings) = assert_ok!(CupFile::from_str(&output));
+    assert_eq!(warnings, []);
+    assert_eq!(parsed.tasks[0].multiple_starts, ["\"Celovec\"", "Hodos"]);
+}
+
+#[test]
+fn test_multiple_starts_escaping() {
+    let mut cup_file = cup_file_with_two_tasks();
+    let names = ["Start, North", "Start \"South\""];
+    cup_file.tasks[0].multiple_starts = names.map(String::from).to_vec();
+
+    let output = assert_ok!(cup_file.to_string());
+    assert_snapshot!(output, @r#"
+    name,code,country,lat,lon,elev,style,rwdir,rwlen,rwwidth,freq,desc,userdata,pics
+    -----Related Tasks-----
+    First,,TP1,
+    STARTS="Start, North","Start "South""
+    Second,,TP2,
+    "#);
+
+    let (parsed, warnings) = assert_ok!(CupFile::from_str(&output));
+    assert_eq!(warnings, []);
+    let starts = &parsed.tasks[0].multiple_starts;
+    assert_eq!(*starts, ["\"Start", "North\"", "Start South\"\""]);
 }
