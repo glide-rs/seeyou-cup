@@ -20,12 +20,10 @@ pub enum Error {
     /// [`CupFile::from_reader()`](crate::CupFile::from_reader) lists the
     /// causes.
     ///
-    /// The [`Display`](std::fmt::Display) output says what is wrong, such as
-    /// `Parse error on line 1: Missing required column: country`. When the
-    /// problem belongs to one record, it includes the line number, with the
-    /// same meaning as [`Warning::line()`]. The type that holds the message
-    /// and the line number is not public, so read them from the `Display`
-    /// output.
+    /// The [`ParseIssue`] says what is wrong and, when the problem belongs to
+    /// one record, on which line. The [`Display`](std::fmt::Display) output
+    /// combines both, such as
+    /// `Parse error on line 1: Missing required column: country`.
     #[error("Parse error{}: {}", .0.line.map(|l| format!(" on line {l}")).unwrap_or_default(), .0.message)]
     Parse(ParseIssue),
 
@@ -104,11 +102,20 @@ impl From<ParseIssue> for Warning {
     }
 }
 
-/// The message and line number that [`Error::Parse`] and [`Warning`] share.
+/// The description and line number of the problem behind an [`Error::Parse`].
 ///
-/// This type is not exported. Users reach its contents only through the
-/// `Display` and `Debug` output of [`Error::Parse`] and the accessors of
-/// [`Warning`].
+/// # Examples
+///
+/// ```
+/// use seeyou_cup::{CupFile, Error};
+///
+/// let result = CupFile::from_str("name,code\n");
+/// let Err(Error::Parse(issue)) = result else {
+///     panic!("the header line lacks required column keys");
+/// };
+/// assert_eq!(issue.message(), "Missing required column: country");
+/// assert_eq!(issue.line(), Some(1));
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ParseIssue {
     /// The description of the problem.
@@ -118,6 +125,20 @@ pub struct ParseIssue {
 }
 
 impl ParseIssue {
+    /// Returns the description of the problem.
+    pub fn message(&self) -> &str {
+        &self.message
+    }
+
+    /// Returns the line number in the input where the record with the problem
+    /// starts.
+    ///
+    /// Line numbers count as described on [`Warning::line()`]. Returns `None`
+    /// when the problem belongs to no record, such as when the input is empty.
+    pub fn line(&self) -> Option<u64> {
+        self.line
+    }
+
     /// Creates an issue with `message` and no line number.
     ///
     /// Call [`ParseIssue::with_record()`] to add the line number when the
