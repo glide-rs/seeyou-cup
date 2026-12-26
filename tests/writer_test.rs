@@ -652,17 +652,17 @@ fn test_multiple_starts() {
     cup_file.tasks[0].multiple_starts = vec!["Celovec".to_string(), "Hodos".to_string()];
 
     let output = assert_ok!(cup_file.to_string());
-    assert_snapshot!(output, @r#"
+    assert_snapshot!(output, @"
     name,code,country,lat,lon,elev,style,rwdir,rwlen,rwwidth,freq,desc,userdata,pics
     -----Related Tasks-----
     First,,TP1,
-    STARTS="Celovec","Hodos"
+    STARTS=Celovec,Hodos
     Second,,TP2,
-    "#);
+    ");
 
     let (parsed, warnings) = assert_ok!(CupFile::from_str(&output));
     assert_eq!(warnings, []);
-    assert_eq!(parsed.tasks[0].multiple_starts, ["\"Celovec\"", "Hodos"]);
+    assert_eq!(parsed, cup_file);
 }
 
 #[test]
@@ -676,12 +676,11 @@ fn test_multiple_starts_escaping() {
     name,code,country,lat,lon,elev,style,rwdir,rwlen,rwwidth,freq,desc,userdata,pics
     -----Related Tasks-----
     First,,TP1,
-    STARTS="Start, North","Start "South""
+    "STARTS=Start, North","Start ""South"""
     Second,,TP2,
     "#);
 
     let (parsed, warnings) = assert_ok!(CupFile::from_str(&output));
     assert_eq!(warnings, []);
-    let starts = &parsed.tasks[0].multiple_starts;
-    assert_eq!(*starts, ["\"Start", "North\"", "Start South\"\""]);
+    assert_eq!(parsed, cup_file);
 }
