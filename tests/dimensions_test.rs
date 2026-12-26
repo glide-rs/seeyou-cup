@@ -52,6 +52,22 @@ fn test_unit_suffixes_are_written_in_lowercase() {
 }
 
 #[test]
+fn test_runway_dimension_in_feet() {
+    let length = assert_ok!("3120ft".parse::<RunwayDimension>());
+    assert_eq!(length, RunwayDimension::Feet(3120.0));
+    assert_eq!(length.to_string(), "3120ft");
+
+    assert_eq!("3120FT".parse(), Ok(RunwayDimension::Feet(3120.0)));
+    assert_eq!(RunwayDimension::Feet(1000.0).to_meters(), 304.8);
+}
+
+#[test]
+fn test_distance_does_not_accept_feet() {
+    let error = assert_err!("3120ft".parse::<Distance>());
+    assert_eq!(error, "Invalid distance unit: 'ft'");
+}
+
+#[test]
 fn test_dimension_errors_keep_the_original_case() {
     let error = assert_err!("1.2.3M".parse::<Elevation>());
     assert_eq!(error, "Invalid elevation: '1.2.3M'");

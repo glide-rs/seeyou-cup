@@ -558,6 +558,19 @@ fn test_runway_length_statute_miles() {
 }
 
 #[test]
+fn test_runway_size_in_feet() {
+    let input = r#"name,code,country,lat,lon,elev,style,rwdir,rwlen,rwwidth
+"Test",LJBL,SI,4621.379N,01410.467E,504.0m,5,144,3120ft,75ft
+"#;
+
+    let (cup, warnings) = assert_ok!(CupFile::from_str(input));
+    let waypoint = &cup.waypoints[0];
+    assert_eq!(waypoint.runway_length, Some(RunwayDimension::Feet(3120.0)));
+    assert_eq!(waypoint.runway_width, Some(RunwayDimension::Feet(75.0)));
+    assert_eq!(warnings, []);
+}
+
+#[test]
 fn test_invalid_numeric_runway_length() {
     let input = r#"name,code,country,lat,lon,elev,style,rwdir,rwlen
 "Test",T,XX,5147.809N,00405.003W,500m,5,144,invalid

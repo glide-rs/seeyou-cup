@@ -172,12 +172,12 @@ dimension_enum!(
     /// [`Waypoint::runway_width`](crate::Waypoint::runway_width) use it.
     ///
     /// Parsing with [`str::parse()`] accepts these unit suffixes: `m` for
-    /// meters, `nm` for nautical miles and `ml` for statute miles. A number
-    /// without a suffix is in meters. The suffixes match in any case, so `NM`
-    /// also means nautical miles. No space may come between the number and the
-    /// suffix. Spaces around the whole value are ignored. Before a suffix, the
-    /// number uses the syntax of [`f64`], so the decimal separator is `.`.
-    /// Parsing fails with one of these `String` messages:
+    /// meters, `ft` for feet, `nm` for nautical miles and `ml` for statute
+    /// miles. A number without a suffix is in meters. The suffixes match in any
+    /// case, so `NM` also means nautical miles. No space may come between the
+    /// number and the suffix. Spaces around the whole value are ignored. Before
+    /// a suffix, the number uses the syntax of [`f64`], so the decimal separator
+    /// is `.`. Parsing fails with one of these `String` messages:
     ///
     /// - `Invalid runway dimension unit: '<unit>'` when the value doesn't end
     ///   with an accepted suffix but contains a letter. `<unit>` is the text
@@ -189,10 +189,11 @@ dimension_enum!(
     /// Without a suffix, any letter causes the unit error, so `1e3` fails while
     /// `1e3m` is valid.
     ///
-    /// The CUP specification does not allow suffixes that are not lowercase.
-    /// Parsing accepts them for backward compatibility with existing files that
-    /// do not follow the specification. Values are always written with the
-    /// lowercase suffix.
+    /// The CUP specification does not allow `ft` for runway sizes, and it does
+    /// not allow suffixes that are not lowercase. Parsing accepts both for
+    /// backward compatibility with existing files that do not follow the
+    /// specification. Values are always written with the lowercase suffix, and
+    /// values in feet are written as `ft`, without a conversion to meters.
     ///
     /// The derived `==` and `<` compare the unit first and the number second.
     /// Values in different units therefore don't compare by length. To compare
@@ -217,6 +218,12 @@ dimension_enum!(
         NauticalMiles = "nm",
         /// A length in statute miles, written with the suffix `ml`.
         StatuteMiles = "ml",
+        /// A length in feet, written with the suffix `ft`.
+        ///
+        /// The CUP specification does not allow `ft` for runway sizes. This
+        /// variant exists for backward compatibility with existing files that
+        /// do not follow the specification.
+        Feet = "ft",
         /// A length in meters, written with the suffix `m` or without a suffix.
         Meters = "m",
     ]
@@ -225,11 +232,12 @@ dimension_enum!(
 impl RunwayDimension {
     /// Returns the value in meters.
     ///
-    /// It converts with 1852 meters per nautical mile and 1609.344 meters per
-    /// statute mile.
+    /// It converts with 0.3048 meters per foot, 1852 meters per nautical mile
+    /// and 1609.344 meters per statute mile.
     pub fn to_meters(&self) -> f64 {
         match self {
             RunwayDimension::Meters(m) => *m,
+            RunwayDimension::Feet(ft) => ft * 0.3048,
             RunwayDimension::NauticalMiles(nm) => nm * 1852.0,
             RunwayDimension::StatuteMiles(mi) => mi * 1609.344,
         }
