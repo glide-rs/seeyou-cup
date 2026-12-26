@@ -1,7 +1,7 @@
 //! Tests for unusual and malformed input.
 
 use claims::{assert_err, assert_ok, assert_some};
-use seeyou_cup::CupFile;
+use seeyou_cup::{CupFile, Error, ParseIssue};
 
 #[test]
 fn test_empty_file() {
@@ -319,4 +319,22 @@ fn test_line_numbers_in_inline_waypoint_warnings() {
         Point=1,\"A\",A,DE,4800.000N,01100.000E,0m,99\n";
     let (_, warnings) = assert_ok!(CupFile::from_str(input));
     insta::assert_compact_debug_snapshot!(warnings, @r#"[Warning(ParseIssue { message: "Ignored field: Unknown waypoint style: '99'", line: Some(4) })]"#);
+}
+
+#[test]
+fn test_parse_error_message_and_line() {
+    fn parse_issue(input: &str) -> ParseIssue {
+        match CupFile::from_str(input) {
+            Err(Error::Parse(issue)) => issue,
+            result => panic!("Expected `Error::Parse`, got {result:?}"),
+        }
+    }
+
+    let issue = parse_issue("name,code\n");
+    assert_eq!(issue.message(), "Missing required column: country");
+    assert_eq!(issue.line(), Some(1));
+
+    let issue = parse_issue("");
+    assert_eq!(issue.message(), "Empty file");
+    assert_eq!(issue.line(), None);
 }

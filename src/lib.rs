@@ -6,7 +6,7 @@ pub mod spec;
 mod types;
 mod writer;
 
-pub use error::{Error, Warning};
+pub use error::{Error, ParseIssue, Warning};
 pub use types::*;
 
 use std::fs::File;
